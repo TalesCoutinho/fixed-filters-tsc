@@ -1,0 +1,890 @@
+% ==========================================================================
+% [MANUAL RÁPIDO DE COMPILAÇÃO NO TERMINAL & PADRÃO SOP PARA IA]
+% 1. Compilar (2x para atualizar numeração X/Y):
+%    pdflatex -interaction=nonstopmode apresentacao.tex && pdflatex -interaction=nonstopmode apresentacao.tex
+% 2. Auditar estouro de caixa vertical/horizontal:
+%    grep -E "Overfull|Underfull|!" apresentacao.log
+% Manual completo: 90_Manuais_e_Padroes/Manual_Apresentacoes_Beamer_Metropolis.md
+% ==========================================================================
+\documentclass[9pt, aspectratio=169, compress]{beamer}
+
+\usetheme[
+  progressbar=frametitle,
+  numbering=fraction,
+  block=fill,
+  sectionpage=progressbar
+]{metropolis}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb, bm, booktabs, array, multirow, colortbl, graphicx, tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, backgrounds, fit}
+
+% --- Paleta Institucional ICMC / USP ---
+\definecolor{uspBlue}{HTML}{003366}       % Azul Marinho Institucional
+\definecolor{uspDark}{HTML}{001F3F}       % Azul Profundo (Capa e Encerramento)
+\definecolor{uspCyan}{HTML}{1094AB}       % Ciano USP
+\definecolor{uspGold}{HTML}{ECB11F}       % Amarelo/Ouro USP
+\definecolor{alertRed}{HTML}{C0392B}      % Vermelho (Limitações / Ruído / Alerta)
+\definecolor{forestGreen}{HTML}{1E8449}   % Verde (Solução / Validação)
+\definecolor{slateGray}{HTML}{2C3E50}     % Texto Base
+\definecolor{lightBg}{HTML}{F4F6F8}       % Fundo de Blocos
+
+\setbeamercolor{normal text}{fg=slateGray, bg=white}
+\setbeamercolor{frametitle}{fg=white, bg=uspBlue}
+\setbeamercolor{progress bar}{fg=uspCyan, bg=uspBlue!30}
+\setbeamercolor{block title}{fg=white, bg=uspBlue}
+\setbeamercolor{block body}{fg=slateGray, bg=lightBg}
+\setbeamercolor{block title alerted}{fg=white, bg=alertRed}
+\setbeamercolor{block body alerted}{fg=slateGray, bg=alertRed!8}
+\setbeamercolor{block title example}{fg=white, bg=forestGreen}
+\setbeamercolor{block body example}{fg=slateGray, bg=forestGreen!8}
+
+\renewcommand{\arraystretch}{1.15}
+
+% --- Estilos TikZ parametrizados no preâmbulo (evita erro #1 dentro de frame Beamer) ---
+\tikzset{
+  iconbg/.style={circle, draw=#1, line width=1.6pt, fill=#1!12, minimum size=1.45cm},
+  tag/.style={rectangle, rounded corners=2pt, fill=lightBg, draw=#1!50, text width=2.75cm,
+              align=center, font=\scriptsize, inner sep=4pt},
+  pt/.style={circle, fill=#1, minimum size=8pt, inner sep=0pt, draw=white, line width=1pt},
+  lbl/.style={rectangle, rounded corners=2pt, fill=#1!12, draw=#1, font=\scriptsize\bfseries,
+              align=center, inner sep=3.5pt},
+  stage/.style={rectangle, rounded corners=4pt, draw=#1, line width=1.1pt, fill=lightBg,
+                minimum width=3.9cm, minimum height=3.65cm},
+  shdr/.style={rectangle, rounded corners=2pt, fill=#1, text=white,
+               font=\footnotesize\bfseries, minimum width=3.55cm, align=center, inner sep=3.5pt},
+  diag/.style={rectangle, rounded corners=4pt, draw=#1, line width=1.1pt, fill=#1!6,
+               minimum width=4.25cm, minimum height=4.75cm},
+  dhdr/.style={rectangle, rounded corners=2pt, fill=#1, text=white,
+               font=\scriptsize\bfseries, minimum width=3.9cm, align=center, inner sep=4pt},
+  tstep/.style={rectangle, rounded corners=3pt, draw=#1, fill=#1!10, font=\scriptsize\bfseries,
+                align=center, inner sep=4.5pt, minimum height=0.78cm},
+  tchip/.style={rectangle, rounded corners=2pt, fill=#1, text=white, font=\scriptsize\bfseries, inner sep=4pt}
+}
+
+\title{Filtros Fixos Orientados a Dados para Classificação de Séries Temporais}
+\subtitle{Da Extração Não Supervisionada à Auditoria Metodológica no UCR Archive}
+\author{Tales Coutinho Moreira}
+\institute{Instituto de Ciências Matemáticas e de Computação (ICMC) \\ Universidade de São Paulo (USP), São Carlos}
+\date{Disciplina de Pós-Graduação (Mestrado) \textbullet{} 2026}
+
+\begin{document}
+
+% ==========================================================================
+% SLIDE 1: CAPA GRÁFICA [plain] (SEM SPOILER DE RESULTADO)
+% ==========================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[uspDark] (current page.south west) rectangle (current page.north east);
+  \fill[uspCyan] (current page.south west) rectangle ([xshift=0.35cm]current page.north west);
+  \fill[uspGold] ([xshift=0.35cm]current page.south west) rectangle ([xshift=0.50cm]current page.north west);
+
+  % Ilustração vetorial sutil de série temporal + janela convolucional
+  \begin{scope}[shift={([xshift=-5.1cm, yshift=-2.3cm]current page.east)}, opacity=0.22]
+    \draw[uspCyan, line width=1.6pt, smooth]
+      (0,0.0) -- (0.4,0.8) -- (0.8,0.2) -- (1.2,1.5) -- (1.6,0.9) --
+      (2.0,-0.4) -- (2.4,-0.9) -- (2.8,0.3) -- (3.2,1.4) -- (3.6,0.5) --
+      (4.0,-0.2) -- (4.4,0.7) -- (4.8,0.1);
+    \draw[uspGold, line width=1.4pt, dashed, rounded corners=2pt]
+      (1.0,-1.1) rectangle (2.6,1.75);
+    \node[uspGold, font=\scriptsize\ttfamily] at (1.8, 1.98) {Conv1D ($L=8$)};
+    \draw[white, line width=1.0pt] (0.2,-1.65) -- (0.6,-1.25) -- (1.0,-1.75) -- (1.4,-1.15) -- (1.8,-1.65);
+    \draw[uspGold, line width=1.0pt] (2.2,-1.75) -- (2.6,-1.55) -- (3.0,-1.25) -- (3.4,-1.15) -- (3.8,-1.05);
+  \end{scope}
+
+  \node[anchor=west, text width=12.4cm, align=left] at ([xshift=1.2cm, yshift=1.55cm]current page.west) {
+    {\color{uspGold}\footnotesize\textbf{INSTITUTO DE CIÊNCIAS MATEMÁTICAS E DE COMPUTAÇÃO (ICMC/USP)}}\\[0.45cm]
+    {\color{white}\LARGE\bfseries Filtros Fixos Orientados a Dados para\\Classificação de Séries Temporais}\\[0.35cm]
+    {\color{uspCyan!85!white}\large Da Extração Não Supervisionada à Auditoria Metodológica no UCR Archive}
+  };
+
+  \draw[uspGold, line width=1.2pt] ([xshift=1.2cm, yshift=-0.75cm]current page.west) -- ([xshift=9.2cm, yshift=-0.75cm]current page.west);
+
+  \node[anchor=west, text width=12.6cm, align=left] at ([xshift=1.2cm, yshift=-1.95cm]current page.west) {
+    {\color{white}\normalsize\textbf{Tales Coutinho Moreira}}\\[0.18cm]
+    {\color{white!80!uspDark}\small Programa de Pós-Graduação em Ciências de Computação e Matemática Computacional}\\[0.15cm]
+    {\color{uspCyan!75!white}\footnotesize \texttt{talesmoreira@usp.br} \quad\textbullet\quad Apresentação de Disciplina de Mestrado \quad\textbullet\quad 2026}
+  };
+\end{tikzpicture}
+\end{frame}
+
+% ==========================================================================
+% SLIDE 2: ROTEIRO VISUAL EM 4 ATOS (LINHA DO TEMPO + ÍCONES)
+% ==========================================================================
+\begin{frame}{Roteiro da Investigação em 4 Atos}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.8cm,
+  arr/.style={-{Stealth[length=7pt]}, line width=1.8pt, color=slateGray!60}
+]
+  % Linha do tempo base
+  \node[iconbg=uspBlue] (i1) at (0,0) {};
+  \node[iconbg=uspCyan] (i2) at (3.7,0) {};
+  \node[iconbg=alertRed] (i3) at (7.4,0) {};
+  \node[iconbg=forestGreen] (i4) at (11.1,0) {};
+
+  \draw[arr] (i1.east) -- (i2.west);
+  \draw[arr] (i2.east) -- (i3.west);
+  \draw[arr] (i3.east) -- (i4.west);
+
+  % Ícone Ato 1: Onda + janela
+  \draw[uspBlue, line width=1.4pt] (-0.42,-0.15) -- (-0.2,0.22) -- (0.0,-0.25) -- (0.22,0.28) -- (0.44,-0.08);
+  \draw[uspGold, line width=1pt, dashed] (-0.22,-0.32) rectangle (0.24,0.34);
+
+  % Ícone Ato 2: 3 camadas (3 arquiteturas)
+  \draw[uspCyan, line width=1.2pt, fill=white] (3.32,-0.28) rectangle (4.08,-0.08);
+  \draw[uspCyan, line width=1.2pt, fill=white] (3.32,-0.03) rectangle (4.08,0.17);
+  \draw[uspCyan, line width=1.2pt, fill=white] (3.32,0.22) rectangle (4.08,0.42);
+
+  % Ícone Ato 3: Triângulo de alerta / auditoria
+  \draw[alertRed, line width=1.4pt, fill=white] (7.4,0.36) -- (7.02,-0.28) -- (7.78,-0.28) -- cycle;
+  \node[alertRed, font=\small\bfseries] at (7.4,-0.05) {!};
+
+  % Ícone Ato 4: Barra de partição 51 / 77
+  \fill[uspBlue] (10.65,-0.12) rectangle (11.02,0.14);
+  \fill[forestGreen] (11.04,-0.12) rectangle (11.56,0.14);
+  \node[white, font=\tiny\bfseries] at (10.83,0.01) {51};
+  \node[white, font=\tiny\bfseries] at (11.30,0.01) {77};
+
+  % Títulos acima
+  \node[above=0.22cm of i1, font=\footnotesize\bfseries, color=uspBlue] {ATO I};
+  \node[above=0.22cm of i2, font=\footnotesize\bfseries, color=uspCyan] {ATO II};
+  \node[above=0.22cm of i3, font=\footnotesize\bfseries, color=alertRed] {ATO III};
+  \node[above=0.22cm of i4, font=\footnotesize\bfseries, color=forestGreen] {ATO IV};
+
+  % Subtítulos e etiquetas curtas abaixo
+  \node[below=0.22cm of i1, font=\footnotesize\bfseries, color=slateGray] (t1) {Fundamentos};
+  \node[below=0.22cm of i2, font=\footnotesize\bfseries, color=slateGray] (t2) {Fase 1 (DTW)};
+  \node[below=0.22cm of i3, font=\footnotesize\bfseries, color=slateGray] (t3) {Auditoria};
+  \node[below=0.22cm of i4, font=\footnotesize\bfseries, color=slateGray] (t4) {Fase 2 (51/77)};
+
+  \node[tag=uspBlue, below=0.18cm of t1] {Baselines em TSC\\Camada Híbrida\\Pipeline ($K=22$)};
+  \node[tag=uspCyan, below=0.18cm of t2] {DTW Irrestrito\\105 bases (13.440)\\Diagrama CD Real};
+  \node[tag=alertRed, below=0.18cm of t3] {DTW vs. Euclidiana\\Data Leakage (23)\\Dendrograma Ward};
+  \node[tag=forestGreen, below=0.18cm of t4] {Holdout Cego (77)\\Status Redes Prof.\\Auditoria de Tempo};
+\end{tikzpicture}%
+}
+\end{frame}
+
+% ==========================================================================
+% ATO I: CONTEXTO, ARQUITETURA E PIPELINE
+% ==========================================================================
+\section{Ato I: Contexto, Baselines e Arquitetura Híbrida}
+
+% SLIDE 3: MAPA CONCEITUAL 2D + COMPLEMENTO ENXUTO
+\begin{frame}{Onde Nossa Proposta se Posiciona em Séries Temporais}
+\vspace{-0.1cm}
+\begin{columns}[T, onlytextwidth]
+  \begin{column}{0.56\textwidth}
+    \centering
+    \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}
+      % Quadrantes sutis
+      \fill[lightBg] (0,0) rectangle (7.4,4.9);
+      \fill[forestGreen!10] (3.9,2.7) rectangle (7.4,4.9);
+      \draw[slateGray!30, dashed] (3.7,0) -- (3.7,4.9);
+      \draw[slateGray!30, dashed] (0,2.5) -- (7.4,2.5);
+
+      % Eixos
+      \draw[-{Stealth[length=6pt]}, thick, slateGray] (0,0) -- (7.65,0)
+        node[below left, font=\scriptsize\bfseries, yshift=-2pt] {Interpretabilidade Morfológica da 1ª Camada};
+      \draw[-{Stealth[length=6pt]}, thick, slateGray] (0,0) -- (0,5.15)
+        node[above right, font=\scriptsize\bfseries, xshift=-2pt] {Profundidade Representacional};
+
+      % Pontos dos paradigmas
+      \node[pt=uspCyan] (p_roc) at (1.25, 0.9) {};
+      \node[lbl=uspCyan, above=5pt of p_roc] {ROCKET (2020)\\{\tiny Milhares de kernels aleatórios}};
+
+      \node[pt=uspBlue] (p_dl) at (1.35, 3.95) {};
+      \node[lbl=uspBlue, below=5pt of p_dl] {FCN / ResNet / Inception\\{\tiny Init. aleatória ponta a ponta}};
+
+      \node[pt=slateGray] (p_c22) at (5.85, 1.35) {};
+      \node[lbl=slateGray, below=5pt of p_c22] {Catch22 (2019)\\{\tiny 22 atributos estatísticos}};
+
+      \node[pt=uspGold!85!black] (p_faw) at (3.7, 3.15) {};
+      \node[lbl=uspGold!85!black, below=5pt of p_faw] {Ismail-Fawaz (2022)\\{\tiny 3 filtros fixos manuais}};
+
+      \node[pt=forestGreen, minimum size=11pt] (p_our) at (5.85, 3.80) {};
+      \node[lbl=forestGreen, above=5pt of p_our] {Nossa Proposta\\{\tiny 22 filtros data-driven}};
+
+      % Setas limpas sem cruzar caixas de texto
+      \draw[-{Stealth[length=5pt]}, dashed, line width=1.2pt, forestGreen] (p_faw) -- (p_our);
+      \draw[-{Stealth[length=5pt]}, dashed, line width=1.2pt, forestGreen] (p_c22) -- (p_our);
+    \end{tikzpicture}%
+    }
+  \end{column}
+
+  \begin{column}{0.41\textwidth}
+    \vspace{0.15cm}
+    \begin{block}{Três Referências do Estado da Arte}
+      \scriptsize
+      \begin{itemize}\setlength\itemsep{5pt}
+        \item \textbf{CNNs 1D:} aprendem do zero a partir de pesos aleatórios.
+        \item \textbf{ROCKET:} rápido, porém sem filtros interpretáveis.
+        \item \textbf{Fawaz (2022):} acelera a 1ª camada com apenas 3 heurísticas manuais.
+      \end{itemize}
+    \end{block}
+
+    \vspace{0.2cm}
+    \begin{exampleblock}{Pergunta de Pesquisa}
+      \scriptsize
+      Podemos substituir o desenho manual de 3 filtros pela \textbf{extração não supervisionada de 22 arquétipos} diretamente dos pesos de FCNs, unindo a compacidade do Catch22 ao aprendizado profundo?
+    \end{exampleblock}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% SLIDE 4: BASELINE FAWAZ + BARRAS DE CAPACIDADE + CAMADA HÍBRIDA
+\begin{frame}{Baseline (Ismail-Fawaz et al., 2022) e Camada Híbrida Implementada}
+\vspace{-0.1cm}
+\begin{columns}[T, onlytextwidth]
+  \begin{column}{0.53\textwidth}
+    \textbf{\small Baseline Simplificado: 3 Filtros ($L=8$)}\\[0.04cm]
+    \includegraphics[width=\linewidth]{figures/fig_fawaz_filters.png}\\[0.02cm]
+    {\tiny\color{slateGray}Obs.: Fawaz (2022) usa 3 famílias multiescala (17 filtros, $k \in [2,96]$); aqui testamos escala única ($L=8$).\par}
+
+    \vspace{0.12cm}
+    \begin{alertblock}{Variável de Confusão: Largura da 1ª Camada}
+      \centering
+      \resizebox{\linewidth}{!}{%
+      \begin{tikzpicture}[
+        bar/.style={rectangle, minimum height=0.44cm, font=\tiny\bfseries, text=white, inner sep=1pt}
+      ]
+        % Barra Fawaz: 3 + 64 = 67
+        \node[anchor=east, font=\scriptsize\bfseries, slateGray] at (-0.1, 0.55) {Fawaz:};
+        \fill[alertRed] (0, 0.35) rectangle (0.35, 0.75);
+        \fill[uspCyan] (0.37, 0.35) rectangle (4.25, 0.75);
+        \node[white, font=\tiny\bfseries] at (0.175, 0.55) {3};
+        \node[white, font=\tiny\bfseries] at (2.31, 0.55) {64 treináveis};
+        \node[anchor=west, font=\scriptsize\bfseries, slateGray] at (4.35, 0.55) {67 canais};
+
+        % Barra Proposta: 22 + 64 = 86
+        \node[anchor=east, font=\scriptsize\bfseries, slateGray] at (-0.1, -0.05) {Proposta:};
+        \fill[forestGreen] (0, -0.25) rectangle (1.45, 0.15);
+        \fill[uspCyan] (1.47, -0.25) rectangle (5.35, 0.15);
+        \node[white, font=\tiny\bfseries] at (0.725, -0.05) {22 fixos};
+        \node[white, font=\tiny\bfseries] at (3.41, -0.05) {64 treináveis};
+        \node[anchor=west, font=\scriptsize\bfseries, alertRed] at (5.45, -0.05) {86 canais};
+
+        % Badges de impacto em parâmetros
+        \node[rectangle, rounded corners=2pt, fill=alertRed!18, draw=alertRed, font=\tiny\bfseries, inner sep=3pt]
+          at (1.0, -0.68) {H-FCN: +17,8\% params};
+        \node[rectangle, rounded corners=2pt, fill=uspGold!25, draw=uspGold!80!black, font=\tiny\bfseries, inner sep=3pt]
+          at (3.35, -0.68) {H-ResNet: +1,2\%};
+        \node[rectangle, rounded corners=2pt, fill=uspCyan!18, draw=uspCyan, font=\tiny\bfseries, inner sep=3pt]
+          at (5.45, -0.68) {H-Inception: +0,8\%};
+      \end{tikzpicture}%
+      }
+    \end{alertblock}
+  \end{column}
+
+  \begin{column}{0.44\textwidth}
+    \textbf{\small Fluxo da Camada Convolucional Híbrida}\\[0.12cm]
+    \centering
+    \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[
+      blk/.style={rectangle, rounded corners=3pt, draw=uspBlue, fill=lightBg,
+                  text width=3.0cm, align=center, font=\scriptsize, minimum height=0.85cm},
+      frz/.style={rectangle, rounded corners=3pt, draw=alertRed, fill=alertRed!10,
+                  text width=2.8cm, align=center, font=\scriptsize, minimum height=0.95cm},
+      trn/.style={rectangle, rounded corners=3pt, draw=uspCyan, fill=uspCyan!12,
+                  text width=2.8cm, align=center, font=\scriptsize, minimum height=0.95cm},
+      arr/.style={-{Stealth[length=5pt]}, thick, color=slateGray}
+    ]
+      \node[blk] (in) {\textbf{Série de Entrada}\\$X \in \mathbb{R}^{T \times 1}$};
+      \node[frz, below left=0.55cm and 0.1cm of in] (f) {\textbf{$M$ Filtros Fixos}\\(Congelados, $L=8$)\\$M=3$ vs. $M=22$};
+      \node[trn, below right=0.55cm and 0.1cm of in] (t) {\textbf{$N_t$ Treináveis}\\(Init. Aleatória, $L=8$)\\$N_t \in \{64, 32\}$};
+      \node[blk, below=2.0cm of in, text width=4.6cm] (cat) {\textbf{Concatenação de Canais}\\$Y_{\text{hybrid}} = \text{Concat}(Y_{\text{fixed}}, Y_{\text{trainable}})$};
+      \node[blk, below=0.45cm of cat, fill=uspBlue, text=white, text width=4.6cm] (bn) {\textbf{BatchNorm + ReLU $\to$ Blocos Profundos}\\(FCN / ResNet / InceptionTime)};
+
+      \draw[arr] (in.south) -- ++(0,-0.22) -| (f.north);
+      \draw[arr] (in.south) -- ++(0,-0.22) -| (t.north);
+      \draw[arr] (f.south) |- ([yshift=0.18cm]cat.north) -- (cat.north);
+      \draw[arr] (t.south) |- ([yshift=0.18cm]cat.north) -- (cat.north);
+      \draw[arr] (cat.south) -- (bn.north);
+    \end{tikzpicture}%
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% SLIDE 5: PIPELINE VISUAL ILUSTRADO + CHIPS DE PROTOCOLO
+\begin{frame}{Pipeline de Descoberta e Injeção de Filtros}
+\vspace{-0.15cm}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  arr/.style={-{Stealth[length=6pt]}, line width=1.6pt, color=uspCyan}
+]
+  % Estágio 1
+  \node[stage=uspBlue] (s1) at (0,0) {};
+  \node[shdr=uspBlue, anchor=north] at ([yshift=-0.16cm]s1.north) {1. Colheita na \texttt{conv1}};
+  % Mini gráfico FCN -> ondas
+  \begin{scope}[shift={(-1.55, 0.25)}]
+    \draw[uspBlue, fill=white, rounded corners=2pt] (0,0) rectangle (1.15,0.65);
+    \node[font=\tiny\bfseries, uspBlue, align=center] at (0.575,0.325) {FCN Base\\128 filtros};
+    \draw[-{Stealth[length=4pt]}, thick, uspBlue] (1.2,0.325) -- (1.7,0.325);
+    \draw[slateGray, line width=0.9pt] (1.8,0.52) -- (2.1,0.7) -- (2.4,0.35) -- (2.7,0.68) -- (3.0,0.42);
+    \draw[uspCyan, line width=0.9pt] (1.8,0.18) -- (2.1,0.15) -- (2.4,0.32) -- (2.7,0.48) -- (3.0,0.52);
+    \draw[alertRed, line width=0.9pt] (1.8,-0.02) -- (2.1,0.18) -- (2.4,0.32) -- (2.7,0.12) -- (3.0,-0.05);
+  \end{scope}
+  \node[anchor=south, text width=3.55cm, font=\scriptsize, align=center] at ([yshift=0.18cm]s1.south) {
+    Kernels $L=8$ sem viés\\
+    Descarte de modelos \texttt{NaN}\\
+    Campo receptivo do sinal bruto
+  };
+
+  % Estágio 2
+  \node[stage=uspCyan] (s2) at (4.55,0) {};
+  \node[shdr=uspCyan, anchor=north] at ([yshift=-0.16cm]s2.north) {2. Z-Score e K-Means ($K=22$)};
+  % Bifurcação visual Fase 1 vs Fase 2
+  \begin{scope}[shift={(4.55, 0.35)}]
+    \node[rectangle, rounded corners=2pt, fill=white, draw=uspCyan, font=\tiny\bfseries, inner sep=3pt] (zs) at (-1.2, 0.2) {$z$-score};
+    \node[rectangle, rounded corners=2pt, fill=alertRed!15, draw=alertRed, font=\tiny\bfseries, inner sep=3pt, text width=1.55cm, align=center] (f1) at (0.85, 0.55) {Fase 1: DTW livre};
+    \node[rectangle, rounded corners=2pt, fill=forestGreen!15, draw=forestGreen, font=\tiny\bfseries, inner sep=3pt, text width=1.55cm, align=center] (f2) at (0.85, -0.15) {Fase 2: Euclidiana + Ward};
+    \draw[-{Stealth[length=4pt]}, thick, alertRed] (zs.east) -- (f1.west);
+    \draw[-{Stealth[length=4pt]}, thick, forestGreen] (zs.east) -- (f2.west);
+  \end{scope}
+  \node[anchor=south, text width=3.55cm, font=\scriptsize, align=center] at ([yshift=0.18cm]s2.south) {
+    Isola morfologia da amplitude\\
+    Extração de 22 centróides\\
+    Análise de coerência geométrica
+  };
+
+  % Estágio 3
+  \node[stage=forestGreen] (s3) at (9.1,0) {};
+  \node[shdr=forestGreen, anchor=north] at ([yshift=-0.16cm]s3.north) {3. Injeção Congelada};
+  % Ícone de 22 fixos -> 3 arquiteturas
+  \begin{scope}[shift={(9.1, 0.35)}]
+    \node[rectangle, rounded corners=2pt, fill=alertRed!15, draw=alertRed, font=\tiny\bfseries, inner sep=3pt, align=center] (lock) at (-1.15, 0.2) {22 Fixos\\(\texttt{frozen})};
+    \node[rectangle, rounded corners=2pt, fill=uspBlue, text=white, font=\tiny\bfseries, minimum width=1.5cm, inner sep=2.5pt] (n1) at (0.95, 0.65) {H-FCN};
+    \node[rectangle, rounded corners=2pt, fill=uspBlue, text=white, font=\tiny\bfseries, minimum width=1.5cm, inner sep=2.5pt] (n2) at (0.95, 0.20) {H-ResNet};
+    \node[rectangle, rounded corners=2pt, fill=uspBlue, text=white, font=\tiny\bfseries, minimum width=1.5cm, inner sep=2.5pt] (n3) at (0.95, -0.25) {H-Inception};
+    \draw[-{Stealth[length=4pt]}, thick, forestGreen] (lock.east) -- (n1.west);
+    \draw[-{Stealth[length=4pt]}, thick, forestGreen] (lock.east) -- (n2.west);
+    \draw[-{Stealth[length=4pt]}, thick, forestGreen] (lock.east) -- (n3.west);
+  \end{scope}
+  \node[anchor=south, text width=3.55cm, font=\scriptsize, align=center] at ([yshift=0.18cm]s3.south) {
+    \texttt{trainable=False} na entrada\\
+    Avaliação no UCR Archive\\
+    Acurácia, Macro F1 e Tempo
+  };
+
+  \draw[arr] (s1.east) -- (s2.west);
+  \draw[arr] (s2.east) -- (s3.west);
+\end{tikzpicture}%
+}
+
+\vspace{0.25cm}
+% Faixa compacta de protocolo (chips) + equação
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  chip/.style={rectangle, rounded corners=3pt, fill=uspBlue!10, draw=uspBlue!50,
+               font=\scriptsize\bfseries, text=uspBlue, inner sep=4.5pt}
+]
+  \node[chip, fill=uspBlue, text=white] (eq) {$Y(t) = \sum_{k=1}^{8} W(k)\cdot X(t+k-1)$};
+  \node[chip, right=0.22cm of eq] (c1) {Adam};
+  \node[chip, right=0.18cm of c1] (c2) {Batch = 16};
+  \node[chip, right=0.18cm of c2] (c3) {Máx. 200 épocas};
+  \node[chip, right=0.18cm of c3] (c4) {RTX 2050 (4 GB)};
+  \node[chip, right=0.18cm of c4] (c5) {Wilcoxon ($\alpha=0{,}05$)};
+  \node[chip, right=0.18cm of c5] (c6) {Friedman + Holm};
+\end{tikzpicture}%
+}
+\end{frame}
+
+% ==========================================================================
+% ATO II: FASE 1 (DTW IRRESTRITO)
+% ==========================================================================
+\section{Ato II: Fase 1 (DTW Irrestrito) e Benchmark Inicial}
+
+% SLIDE 6: EQUAÇÃO + DIAGRAMA DIDÁTICO DE WARPING + FUNIL LIMPO (SEM REDUNDÂNCIA)
+\begin{frame}{Fase 1: Agrupamento via DTW Irrestrito (105 Bases, 13.440 Filtros)}
+\begin{columns}[T, onlytextwidth]
+  \begin{column}{0.51\textwidth}
+    \begin{block}{Hipótese Inicial: Alinhamento Elástico (DTW)}
+      \scriptsize
+      \[
+        \mathrm{DTW}(U, V) = \min_{\pi} \sqrt{\sum_{(i,j) \in \pi} (u_i - v_j)^2}
+      \]
+      \centering
+      \begin{tikzpicture}[scale=0.82]
+        % Curva U (azul) e Curva V deslocada (ciano)
+        \draw[uspBlue, line width=1.5pt] (0,1.2) -- (0.8,1.5) -- (1.6,2.3) -- (2.4,1.4) -- (3.2,1.1) -- (4.0,1.3) -- (4.8,1.1);
+        \draw[uspCyan, line width=1.5pt] (0,0.0) -- (0.8,0.1) -- (1.6,0.2) -- (2.4,0.4) -- (3.2,1.1) -- (4.0,0.2) -- (4.8,0.0);
+        % Pontos
+        \foreach \x/\y in {0/1.2, 0.8/1.5, 1.6/2.3, 2.4/1.4, 3.2/1.1, 4.0/1.3, 4.8/1.1}
+          \fill[uspBlue] (\x,\y) circle (2.2pt);
+        \foreach \x/\y in {0/0.0, 0.8/0.1, 1.6/0.2, 2.4/0.4, 3.2/1.1, 4.0/0.2, 4.8/0.0}
+          \fill[uspCyan] (\x,\y) circle (2.2pt);
+        % Linhas elásticas de warping (pico com pico)
+        \draw[uspGold!85!black, dashed, line width=1pt] (0,1.2) -- (0,0.0);
+        \draw[uspGold!85!black, dashed, line width=1pt] (0.8,1.5) -- (1.6,0.2);
+        \draw[alertRed, dashed, line width=1.2pt] (1.6,2.3) -- (3.2,1.1);
+        \draw[uspGold!85!black, dashed, line width=1pt] (2.4,1.4) -- (4.0,0.2);
+        \draw[uspGold!85!black, dashed, line width=1pt] (4.8,1.1) -- (4.8,0.0);
+
+        \node[uspBlue, font=\scriptsize\bfseries, left] at (-0.1, 1.4) {$U$};
+        \node[uspCyan, font=\scriptsize\bfseries, left] at (-0.1, 0.1) {$V$};
+        \node[alertRed, font=\tiny\bfseries, align=center] at (3.65, 2.22) {Alinhamento elástico\\(permite deslocar picos)};
+      \end{tikzpicture}
+    \end{block}
+  \end{column}
+
+  \begin{column}{0.46\textwidth}
+    \vspace{0.1cm}
+    \centering
+    \begin{tikzpicture}[
+      box/.style={rectangle, rounded corners=4pt, draw=uspBlue, fill=lightBg,
+                  text width=4.9cm, align=center, font=\scriptsize, inner sep=6pt},
+      arr/.style={-{Stealth[length=5pt]}, thick, color=uspCyan}
+    ]
+      \node[box] (m1) {\textbf{108 Modelos FCN Treinados (\texttt{.h5})}\\13.824 filtros brutos ($L=8$)};
+      \node[box, below=0.45cm of m1, draw=alertRed, fill=alertRed!8] (m2) {\textbf{Descarte de 3 Modelos \texttt{NaN} (\texttt{DodgerLoop})}\\105 bases válidas $\to$ \textbf{13.440 filtros}};
+      \node[box, below=0.45cm of m2, draw=uspCyan, fill=uspCyan!10] (m3) {\textbf{Z-Score + K-Means DTW Irrestrito}\\$K=22$ baricentros DBA};
+      \node[box, below=0.45cm of m3, fill=uspBlue, text=white] (m4) {\textbf{Benchmark Inicial ($N=128$ bases)}\\H-FCN \textbullet{} H-ResNet \textbullet{} H-InceptionTime};
+
+      \draw[arr] (m1) -- (m2);
+      \draw[arr] (m2) -- (m3);
+      \draw[arr] (m3) -- (m4);
+    \end{tikzpicture}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% SLIDE 7: RESULTADOS FASE 1 + CD REAL
+\begin{frame}{Fase 1: Resultados Multi-Arquitetura (128 Bases) e Diagrama CD Real}
+\vspace{-0.15cm}
+\begin{table}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{l c c c c c c}
+    \toprule
+    \textbf{Arquitetura (N = 128)} & \textbf{Acc Fawaz} & \textbf{Acc DTW-22} & \textbf{$\Delta$ Acc} & \textbf{$\Delta$ Macro F1} & \textbf{W / T / L (Acc)} & \textbf{$p$-valor (Wilcoxon)} \\
+    \midrule
+    H-FCN           & 60,63\% & \textbf{65,69\%} & {\color{forestGreen}\textbf{+5,06 p.p.}} & +5,32 p.p. & 75 / 13 / 40 & $9{,}24 \times 10^{-5}$ \\
+    H-ResNet        & 68,55\% & \textbf{71,68\%} & {\color{forestGreen}\textbf{+3,13 p.p.}} & +3,73 p.p. & 65 / 13 / 50 & $3{,}79 \times 10^{-2}$ \\
+    H-InceptionTime & 74,63\% & \textbf{78,46\%} & {\color{forestGreen}\textbf{+3,83 p.p.}} & +4,55 p.p. & 69 / 16 / 43 & $1{,}52 \times 10^{-3}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\vspace{0.05cm}
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_cd_diagram_phase1.png}
+\end{frame}
+
+% SLIDE 8: DISPERSÃO FASE 1 (BLOCO ENXUTO)
+\begin{frame}{Fase 1: Dispersão 1-vs-1 (Descoberta vs. Fora da Descoberta)}
+\vspace{-0.1cm}
+\centering
+\includegraphics[width=0.97\textwidth]{figures/fig_phase1_scatters.png}
+
+\vspace{0.08cm}
+\begin{alertblock}{Sinal de Alerta Visual}
+  \scriptsize
+  Os losangos dourados expõem o ponto fraco da Fase 1: apenas \textbf{23 de 128 bases (18\%)} ficaram fora da descoberta dos filtros DTW.
+\end{alertblock}
+\end{frame}
+
+% ==========================================================================
+% ATO III: AUDITORIA METODOLÓGICA
+% ==========================================================================
+\section{Ato III: Auditoria Metodológica (DTW vs. Euclidiana e Leakage)}
+
+% SLIDE 9: 3 FRAGILIDADES COM MINI-VISUAIS EMBUTIDOS EM CADA CARTÃO
+\begin{frame}{Auditoria Metodológica: Três Fragilidades da Fase 1}
+\vspace{-0.12cm}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+  % CARTÃO 1: DTW permissivo
+  \node[diag=alertRed] (d1) at (0,0) {};
+  \node[dhdr=alertRed, anchor=north] at ([yshift=-0.16cm]d1.north) {1. DTW Permissivo ($L=8$)};
+  % Mini gráfico de distorção de fase
+  \begin{scope}[shift={(-1.55, 0.25)}]
+    \draw[white, fill=white, rounded corners=2pt, draw=alertRed!40] (-0.15,-0.55) rectangle (3.25,1.05);
+    \draw[uspBlue, line width=1.2pt] (0.1,0.2) -- (0.6,0.85) -- (1.1,0.1) -- (1.6,0.2) -- (2.1,0.15) -- (2.6,0.2) -- (3.0,0.1);
+    \draw[slateGray, line width=1.2pt] (0.1,-0.3) -- (0.6,-0.25) -- (1.1,-0.3) -- (1.6,-0.2) -- (2.1,0.45) -- (2.6,-0.3) -- (3.0,-0.25);
+    \draw[alertRed, dashed, line width=1pt] (0.6,0.85) -- (2.1,0.45);
+    \draw[alertRed, dashed, line width=1pt] (1.1,0.1) -- (2.6,-0.3);
+    \node[alertRed, font=\tiny\bfseries] at (1.55, -0.42) {Fases opostas colapsadas};
+  \end{scope}
+  \node[anchor=south, text width=3.85cm, font=\scriptsize, align=left] at ([yshift=0.22cm]d1.south) {
+    \textbf{Diagnóstico:} clusters difusos em vetores de 8 pontos.\\[4pt]
+    \textbf{Mecanismo:} a Conv1D já desliza no tempo; deformar fase interna degrada o centróide.
+  };
+
+  % CARTÃO 2: Data Leakage
+  \node[diag=alertRed] (d2) at (4.6,0) {};
+  \node[dhdr=alertRed, anchor=north] at ([yshift=-0.16cm]d2.north) {2. Risco de Data Leakage};
+  % Mini barra proporcional + 3 chips de p-valor
+  \begin{scope}[shift={(4.6, 0.45)}]
+    \fill[uspBlue] (-1.85, 0.35) rectangle (1.18, 0.78);
+    \fill[uspGold] (1.20, 0.35) rectangle (1.85, 0.78);
+    \node[white, font=\tiny\bfseries] at (-0.33, 0.56) {105 Descoberta (82\%)};
+    \node[uspDark, font=\tiny\bfseries] at (1.52, 0.56) {23};
+
+    \node[rectangle, rounded corners=2pt, fill=alertRed!18, draw=alertRed, font=\tiny\bfseries, minimum width=3.65cm, inner sep=2.5pt] at (0, -0.05) {H-FCN (23 ext.): $p = 0{,}455$ (NS)};
+    \node[rectangle, rounded corners=2pt, fill=alertRed!18, draw=alertRed, font=\tiny\bfseries, minimum width=3.65cm, inner sep=2.5pt] at (0, -0.45) {H-ResNet (23 ext.): $p = 0{,}689$ (NS)};
+    \node[rectangle, rounded corners=2pt, fill=forestGreen!18, draw=forestGreen, font=\tiny\bfseries, minimum width=3.65cm, inner sep=2.5pt] at (0, -0.85) {H-Inception (23 ext.): $p = 0{,}015$};
+  \end{scope}
+  \node[anchor=south, text width=3.85cm, font=\scriptsize, align=left] at ([yshift=0.22cm]d2.south) {
+    \textbf{Achado:} rascunho citava 51 bases, mas 105 entraram no DTW.\\[4pt]
+    \textbf{Efeito:} sem poder estatístico isolado fora da descoberta.
+  };
+
+  % CARTÃO 3: Justificativa K=22
+  \node[diag=uspGold!85!black] (d3) at (9.2,0) {};
+  \node[dhdr=uspGold!85!black, anchor=north] at ([yshift=-0.16cm]d3.north) {3. Justificativa de $K=22$};
+  % Mini diagrama Catch22 != Conv1D -> Árvore Ward
+  \begin{scope}[shift={(9.2, 0.45)}]
+    \node[rectangle, rounded corners=2pt, fill=white, draw=slateGray, font=\tiny\bfseries, inner sep=3.5pt, align=center] (c22) at (-1.05, 0.52) {Catch22\\(escalares)};
+    \node[font=\small\bfseries, alertRed] at (0.0, 0.52) {$\neq$};
+    \node[rectangle, rounded corners=2pt, fill=white, draw=uspBlue, font=\tiny\bfseries, inner sep=3.5pt, align=center] (cnv) at (1.05, 0.52) {Conv1D\\(ondas)};
+    % Mini dendrograma
+    \draw[uspBlue, thick] (-1.0,-0.80) -- (-1.0,-0.50) -- (-0.4,-0.50) -- (-0.4,-0.80);
+    \draw[uspCyan, thick] (0.4,-0.80) -- (0.4,-0.40) -- (1.0,-0.40) -- (1.0,-0.80);
+    \draw[slateGray, thick] (-0.7,-0.50) -- (-0.7,-0.20) -- (0.7,-0.20) -- (0.7,-0.40);
+    \draw[alertRed, dashed, thick] (-1.35,-0.60) -- (1.35,-0.60);
+    \node[alertRed, font=\tiny\bfseries, right] at (1.35,-0.60) {$K$};
+  \end{scope}
+  \node[anchor=south, text width=3.85cm, font=\scriptsize, align=left] at ([yshift=0.22cm]d3.south) {
+    \textbf{Lacuna:} escolha baseada apenas em analogia conceitual.\\[4pt]
+    \textbf{Ação:} inspecionar taxonomia natural via Dendrograma de Ward.
+  };
+\end{tikzpicture}%
+}
+\end{frame}
+
+% SLIDE 10: DTW VS SAKOE-CHIBA VS EUCLIDIANA (ENXUTO)
+\begin{frame}{DTW Irrestrito vs. Sakoe-Chiba ($r=2$) vs. Distância Euclidiana}
+\vspace{-0.2cm}
+\centering
+\includegraphics[width=0.73\textwidth]{figures/fig_dtw_vs_euc_comparison.png}
+
+\vspace{0.08cm}
+\begin{columns}[T, onlytextwidth]
+  \begin{column}{0.57\textwidth}
+    \scriptsize
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{l c c c}
+      \toprule
+      \textbf{Métrica ($K=22$)} & \textbf{Silhueta} & \textbf{Dist. Média} & \textbf{Corr. Média} \\
+      \midrule
+      DTW Irrestrito (Fase 1, $n=3000$)       & $-0{,}0278$ & 2,63 & 0,48 \\
+      DTW Sakoe-Chiba $r=2$ ($n=2500$)        & $-0{,}0029$ & 2,45 & 0,52 \\
+      \rowcolor{forestGreen!12}
+      \textbf{Euclidiana (Fase 2, $n=6528$)}  & \textbf{$+0{,}1203$} & \textbf{1,77} & \textbf{0,77} \\
+      \bottomrule
+    \end{tabular}
+  \end{column}
+  \begin{column}{0.41\textwidth}
+    \begin{exampleblock}{Identidade ($z$-normalizados)}
+      \centering
+      \small $\|u - v\|_2^2 = 2L\bigl(1 - \rho(u, v)\bigr)$\\[0.1cm]
+      \scriptsize Euclidiana $\equiv$ correlação de Pearson com preservação de fase.
+    \end{exampleblock}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% SLIDE 11: 22 ARQUÉTIPOS EUCLIDIANOS (COM DESTAQUE VISUAL DAS 3 FAMÍLIAS)
+\begin{frame}{Fase 2: Os 22 Arquétipos Euclidianos (51 Bases, 6.528 Filtros)}
+\vspace{-0.15cm}
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_clusters_euc51.png}
+\end{frame}
+
+% SLIDE 12: INTERPRETAÇÃO FÍSICA (ATIVAÇÃO EM SÉRIE REAL DO HOLDOUT)
+\begin{frame}{Interpretação Física: Ativação Real em uma Série Inédita}
+\vspace{-0.04cm}
+\centering
+\includegraphics[width=0.81\textwidth]{figures/fig_filter_activations.png}
+
+\vspace{0.02cm}
+\begin{exampleblock}{Leitura Direta do Sinal (Zero Treinamento na Base \texttt{Coffee})}
+  \scriptsize
+  Os filtros congelados ($L=8$) disparam seletivamente sobre picos (\textbf{C5}), subidas (\textbf{C13}) e quedas (\textbf{C20}) em uma série inédita do \textbf{Holdout-77}, gerando mapas de ativação interpretáveis já na 1ª camada.
+\end{exampleblock}
+\end{frame}
+
+% SLIDE 13: DENDROGRAMA DE WARD ANOTADO + SÍNTESE DE 1 LINHA
+\begin{frame}{Análise Hierárquica dos Filtros: Dendrograma de Ligação de Ward}
+\vspace{-0.18cm}
+\centering
+\includegraphics[width=0.93\textwidth]{figures/fig_dendrogram_ward.png}
+
+\vspace{0.05cm}
+\begin{block}{Estrutura Emergente}
+  \scriptsize
+  Três macro-famílias emergem nos 6.528 filtros (tendências, curvaturas e osciladores), com corte para $K=22$ na distância Ward $\approx 17{,}3$.
+\end{block}
+\end{frame}
+
+% ==========================================================================
+% ATO IV: FASE 2, EFICIÊNCIA E LIMITAÇÕES
+% ==========================================================================
+\section{Ato IV: Validação Cega (51/77), Auditoria de Tempo e Limitações}
+
+% SLIDE 13: HOLDOUT 51/77 + TABELA + MINI BARRA COMPARATIVA DE GANHOS
+\begin{frame}{Fase 2: Protocolo Holdout 51/77 (Zero Leakage) e Resultados H-FCN}
+\vspace{-0.12cm}
+\centering
+\begin{tikzpicture}[
+  pbox/.style={rectangle, rounded corners=3pt, minimum height=0.66cm, align=center, font=\scriptsize\bfseries, text=white}
+]
+  \node[pbox, fill=uspBlue, minimum width=4.6cm] (p1) {Descoberta: 51 bases (39,8\%) $\to$ 6.528 filtros};
+  \node[pbox, fill=forestGreen, minimum width=6.9cm, right=0.15cm of p1] (p2) {Holdout Estrito: 77 bases inéditas (60,2\%) $\to$ Zero Data Leakage};
+\end{tikzpicture}
+
+\vspace{0.12cm}
+\begin{table}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.8pt}
+  \begin{tabular}{l c c c c c c}
+    \toprule
+    \textbf{Experimento H-FCN (Euclidianos, 51 bases)} & \textbf{Fawaz} & \textbf{Ours} & \textbf{$\Delta$ Acc} & \textbf{$\Delta$ F1} & \textbf{W / T / L} & \textbf{$p$-valor} \\
+    \midrule
+    Holdout Cego ($N=77$, CPU)            & 60,62\% & \textbf{67,94\%} & +7,33 p.p. & +9,38 p.p. & 53 / 7 / 17 & $2{,}97 \times 10^{-5}$ \\
+    \rowcolor{forestGreen!12}
+    \textbf{Holdout Cego ($N=77$, GPU)}   & \textbf{60,15\%} & \textbf{65,88\%} & \textbf{+5,73 p.p.} & \textbf{+7,73 p.p.} & \textbf{52 / 7 / 18} & \textbf{$6{,}03 \times 10^{-5}$} \\
+    UCR Completo ($N=128$, GPU)           & 59,79\% & \textbf{66,17\%} & +6,38 p.p. & +8,11 p.p. & 81 / 12 / 35 & $3{,}40 \times 10^{-6}$ \\
+    \midrule
+    \textit{Ref. Fase 1: DTW-105 ($N=128$, GPU)} & \textit{60,63\%} & \textit{65,69\%} & \textit{+5,06 p.p.} & \textit{+5,32 p.p.} & \textit{75 / 13 / 40} & \textit{$9{,}24 \times 10^{-5}$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\vspace{0.05cm}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}
+  \fill[lightBg, rounded corners=3pt] (-5.35,-0.75) rectangle (7.65,0.85);
+  \node[anchor=east, font=\scriptsize, slateGray] at (0.0, 0.50) {Fase 1 (DTW, 105 bases, N=128):};
+  \fill[slateGray!65] (0.15, 0.34) rectangle (3.55, 0.66);
+  \node[anchor=west, font=\scriptsize\bfseries, slateGray] at (3.65, 0.50) {+5,06 p.p.};
+
+  \node[anchor=east, font=\scriptsize\bfseries, forestGreen] at (0.0, 0.04) {Fase 2 Holdout GPU (Euc., 51 bases, N=77):};
+  \fill[forestGreen] (0.15, -0.12) rectangle (4.00, 0.20);
+  \node[anchor=west, font=\scriptsize\bfseries, forestGreen] at (4.10, 0.04) {+5,73 p.p.};
+
+  \node[anchor=east, font=\scriptsize\bfseries, uspBlue] at (0.0, -0.42) {Fase 2 Completo GPU (Euc., 51 bases, N=128):};
+  \fill[uspBlue] (0.15, -0.58) rectangle (4.45, -0.26);
+  \node[anchor=west, font=\scriptsize\bfseries, uspBlue] at (4.55, -0.42) {+6,38 p.p.};
+
+  \node[anchor=west, text width=2.15cm, font=\scriptsize\bfseries, forestGreen, align=center] at (5.45, 0.05) {Metade das bases,\\maior ganho!};
+\end{tikzpicture}%
+}
+\end{frame}
+
+% SLIDE 14: DISPERSÃO HOLDOUT + TORNADO CHART DE EXTREMOS
+\begin{frame}{Fase 2: Dispersão no Holdout Estrito e Casos Extremos (GPU)}
+\vspace{-0.18cm}
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_phase2_holdout_scatter.png}
+
+\vspace{0.05cm}
+\includegraphics[width=0.90\textwidth]{figures/fig_phase2_extremes.png}
+\end{frame}
+
+% SLIDE 15: STATUS REDES PROFUNDAS COM BARRAS DE PROGRESSO VISUAIS
+\begin{frame}{Fase 2 em Redes Mais Profundas: Status Experimental Transparente}
+\vspace{-0.1cm}
+\begin{columns}[T, onlytextwidth]
+  \begin{column}{0.50\textwidth}
+    \begin{block}{H-ResNet Parcial (Euclidianos, GPU): 41/128}
+      \scriptsize
+      \setlength{\tabcolsep}{3.5pt}
+      \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Recorte} & \textbf{N} & \textbf{$\Delta$ Acc} & \textbf{W/T/L} & \textbf{$p$-valor} \\
+        \midrule
+        Agregado parcial      & 41 & +5,43 p.p. & 28/2/11 & $0{,}0060$ \\
+        Descoberta (\textit{in-sample}) & 18 & +9,16 p.p. & 14/1/3  & $0{,}0010$ \\
+        \rowcolor{uspGold!22}
+        \textbf{Holdout inédito} & \textbf{23} & \textbf{+2,51 p.p.} & \textbf{14/1/8} & \textbf{0,3065 (NS)} \\
+        \bottomrule
+      \end{tabular}
+    \end{block}
+    \vspace{0.15cm}
+    \begin{alertblock}{Síntese Honesta}
+      \scriptsize
+      A validação sem vazamento está concluída na \textbf{H-FCN}, mas permanece \textbf{aberta} nas redes mais profundas (restam 54 bases de holdout na H-ResNet e 77 na H-InceptionTime).
+    \end{alertblock}
+  \end{column}
+
+  \begin{column}{0.47\textwidth}
+    \textbf{\small Progresso da Fase 2 (Filtros Euclidianos, 51/77)}\\[0.2cm]
+    \centering
+    \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[
+      bgbar/.style={rectangle, rounded corners=2pt, fill=slateGray!15, minimum width=5.6cm, minimum height=0.52cm}
+    ]
+      % H-FCN: 100%
+      \node[anchor=west, font=\scriptsize\bfseries, uspBlue] at (0, 2.55) {H-FCN (128 / 128 bases)};
+      \node[anchor=east, font=\scriptsize\bfseries, forestGreen] at (5.6, 2.55) {100\% \textbullet{} Validado};
+      \fill[forestGreen, rounded corners=2pt] (0, 1.85) rectangle (5.6, 2.33);
+      \node[white, font=\tiny\bfseries] at (2.8, 2.09) {Holdout 77: +5,73 p.p. ($p = 6{,}03 \times 10^{-5}$)};
+
+      % H-ResNet: 41/128 = 32%
+      \node[anchor=west, font=\scriptsize\bfseries, uspBlue] at (0, 1.35) {H-ResNet (41 / 128 bases)};
+      \node[anchor=east, font=\scriptsize\bfseries, uspGold!80!black] at (5.6, 1.35) {32\% \textbullet{} Parcial};
+      \fill[slateGray!15, rounded corners=2pt] (0, 0.65) rectangle (5.6, 1.13);
+      \fill[uspGold!90!black, rounded corners=2pt] (0, 0.65) rectangle (1.80, 1.13);
+      \node[slateGray, font=\tiny\bfseries, anchor=west] at (1.92, 0.89) {Holdout N=23: $p=0{,}306$ (NS)};
+
+      % H-InceptionTime: 0/128 = 0%
+      \node[anchor=west, font=\scriptsize\bfseries, uspBlue] at (0, 0.15) {H-InceptionTime (0 / 128 bases)};
+      \node[anchor=east, font=\scriptsize\bfseries, alertRed] at (5.6, 0.15) {0\% \textbullet{} Pendente};
+      \fill[slateGray!15, rounded corners=2pt] (0, -0.55) rectangle (5.6, -0.07);
+      \node[alertRed, font=\tiny\bfseries] at (2.8, -0.31) {Apenas Fase 1 (DTW-105) concluída};
+    \end{tikzpicture}%
+    }
+  \end{column}
+\end{columns}
+\end{frame}
+
+% SLIDE 16: AUDITORIA DE TEMPO COM DIAGRAMA DE CAUSA EM VEZ DE PARÁGRAFO
+\begin{frame}{Auditoria do Tempo de Treino: Desconstruindo o ``Paradoxo da Aceleração''}
+\vspace{-0.18cm}
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_timing_audit.png}
+
+\vspace{0.06cm}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  arr/.style={-{Stealth[length=5pt]}, thick, slateGray}
+]
+  % Fluxo causal do viés de medição
+  \node[tstep=uspBlue] (b0) at (0,0) {Dataset ($T$)};
+  \node[tstep=alertRed, right=0.35cm of b0] (b1) {(1º) \texttt{model\_fawaz}\\{\tiny Paga warm-up XLA/cuDNN}};
+  \node[tstep=uspGold!85!black, right=0.35cm of b1] (b2) {Sem \texttt{clear\_session()}\\{\tiny Fragmentação 4\,GB VRAM}};
+  \node[tstep=uspCyan, right=0.35cm of b2] (b3) {(2º) \texttt{model\_canon}\\{\tiny Executa em cache quente}};
+
+  \draw[arr] (b0) -- (b1);
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (b2) -- (b3);
+
+  % Chips conclusivos abaixo
+  \node[tchip=alertRed] (k1) at (1.55, -0.82) {CPU: +25,5\% mais lento};
+  \node[tchip=uspGold!85!black] (k2) at (5.65, -0.82) {GPU: +9,4 épocas em média};
+  \node[tchip=uspDark] (k3) at (10.15, -0.82) {Diagnóstico: aceleração não comprovada};
+
+  % Verificação controlada A/B em Adiac (RTX 2050)
+  \node[rectangle, rounded corners=3pt, draw=uspBlue, fill=lightBg, font=\scriptsize,
+        inner sep=4.5pt, text width=12.2cm, align=center] (ab) at (5.65, -1.62) {
+    \textbf{\color{uspBlue}Teste A/B controlado em GPU (\texttt{Adiac}, RTX 2050):}
+    Ep.\,1 fria \textbf{90,8\,s vs.\ 46,0\,s} $\to$ quente \textbf{4,5\,s vs.\ 4,5\,s}\\
+    Treino estacionário: \textbf{$\approx$90\,ms/época} \;\textbullet\;
+    Inferência (391 séries): \textbf{$\approx$79\,ms} (empate técnico)
+  };
+\end{tikzpicture}%
+}
+\end{frame}
+
+% SLIDE 17: MATRIZ VISUAL CAUSA -> AÇÃO (SUBSTITUINDO PAREDE DE TEXTO)
+\begin{frame}{Limitações Reconhecidas e Plano de Validação Futura}
+\vspace{-0.08cm}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  prob/.style={rectangle, rounded corners=3pt, draw=alertRed, fill=alertRed!8,
+               text width=5.65cm, minimum height=0.88cm, align=flush left, font=\scriptsize, inner sep=6pt},
+  sol/.style={rectangle, rounded corners=3pt, draw=forestGreen, fill=forestGreen!8,
+              text width=6.15cm, minimum height=0.88cm, align=flush left, font=\scriptsize, inner sep=6pt},
+  arr/.style={-{Stealth[length=6pt]}, line width=1.4pt, color=uspBlue}
+]
+  % Cabeçalhos
+  \node[rectangle, rounded corners=2pt, fill=alertRed, text=white, font=\footnotesize\bfseries,
+        minimum width=5.85cm, align=center, inner sep=4pt] (h1) at (0, 2.35) {Limitação / Variável de Confusão};
+  \node[rectangle, rounded corners=2pt, fill=forestGreen, text=white, font=\footnotesize\bfseries,
+        minimum width=6.35cm, align=center, inner sep=4pt] (h2) at (7.05, 2.35) {Experimento Corretivo Prioritário};
+
+  % Linha 1
+  \node[prob] (p1) at (0, 1.35) {\textbf{1. Largura e baseline:} 1ª camada expande ($+17{,}8\%$ na H-FCN); baseline usa 3 filtros ($L=8$) vs.\ 17 multiescala.};
+  \node[sol]  (s1) at (7.05, 1.35) {\textbf{Ablação e baseline oficial:} orçamento fixo ($N-M$), 22 filtros aleatórios e 17 multiescala (\texttt{CF-4-TSC}).};
+  \draw[arr] (p1.east) -- (s1.west);
+
+  % Linha 2
+  \node[prob] (p2) at (0, 0.25) {\textbf{2. Fase 2 incompleta:} H-ResNet em 41/128 ($p=0{,}306$ holdout) e H-Inception pendente.};
+  \node[sol]  (s2) at (7.05, 0.25) {\textbf{Concluir Holdout 77:} finalizar 128 bases na H-ResNet e executar H-InceptionTime (Euclidianos).};
+  \draw[arr] (p2.east) -- (s2.west);
+
+  % Linha 3
+  \node[prob] (p3) at (0, -0.85) {\textbf{3. Medição de tempo na GPU:} ordem fixa e ausência de limpeza de sessão (4\,GB).};
+  \node[sol]  (s3) at (7.05, -0.85) {\textbf{Protocolo limpo:} randomizar ordem por base, descartar \textit{warm-up} XLA e chamar \texttt{clear\_session()}.};
+  \draw[arr] (p3.east) -- (s3.west);
+
+  % Linha 4
+  \node[prob] (p4) at (0, -1.95) {\textbf{4. Hiperparâmetros fixos:} semente única, teto de 200 épocas, $K=22$ e $L=8$.};
+  \node[sol]  (s4) at (7.05, -1.95) {\textbf{Sensibilidade:} 5 sementes/ensemble e grade $K \in \{8, 16, 22, 32, 64\}$, $L \in \{7, 8, 9, 11\}$.};
+  \draw[arr] (p4.east) -- (s4.west);
+\end{tikzpicture}%
+}
+\end{frame}
+
+% ==========================================================================
+% SLIDE 18: ENCERRAMENTO GRÁFICO [plain] COM 3 CARTÕES KPI
+% ==========================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[uspDark] (current page.south west) rectangle (current page.north east);
+  \fill[uspCyan] (current page.south west) rectangle ([xshift=0.35cm]current page.north west);
+  \fill[uspGold] ([xshift=0.35cm]current page.south west) rectangle ([xshift=0.50cm]current page.north west);
+
+  % Elemento gráfico discreto no canto direito (3 arquétipos descobertos)
+  \begin{scope}[shift={([xshift=-4.4cm, yshift=-1.3cm]current page.east)}, opacity=0.22]
+    \draw[uspCyan, line width=1.4pt] (0,2.2) -- (0.5,2.9) -- (1.0,2.1) -- (1.5,2.9) -- (2.0,2.1) -- (2.5,2.9) -- (3.0,2.2);
+    \draw[uspGold, line width=1.4pt] (0,0.8) -- (0.6,0.7) -- (1.2,0.9) -- (1.8,1.3) -- (2.4,1.6) -- (3.0,1.7);
+    \draw[white, line width=1.4pt] (0,-0.4) -- (0.6,-0.2) -- (1.2,0.2) -- (1.5,0.4) -- (1.8,0.2) -- (2.4,-0.2) -- (3.0,-0.4);
+  \end{scope}
+
+  \node[anchor=west, text width=11cm, align=left] at ([xshift=1.2cm, yshift=2.25cm]current page.west) {
+    {\color{uspGold}\footnotesize\textbf{SÍNTESE FACTUAL DO PROJETO}}\\[0.25cm]
+    {\color{white}\Large\bfseries Obrigado! Perguntas e Discussão}
+  };
+
+  \draw[uspCyan, line width=1.1pt] ([xshift=1.2cm, yshift=1.40cm]current page.west) -- ([xshift=10.8cm, yshift=1.40cm]current page.west);
+
+  % 3 Cartões KPI compactos
+  \node[rectangle, rounded corners=4pt, fill=uspBlue, draw=uspCyan, line width=1pt,
+        text width=2.9cm, minimum height=2.25cm, align=center, anchor=west]
+    (kpi1) at ([xshift=1.2cm, yshift=-0.25cm]current page.west) {
+    {\color{uspCyan}\large\bfseries 0,48 $\to$ 0,77}\\[0.18cm]
+    {\color{white}\scriptsize\textbf{Euclidiana vs. DTW}}\\[0.08cm]
+    {\color{white!75!uspDark}\tiny Correlação intra-cluster e preservação de fase ($L=8$).}
+  };
+
+  \node[rectangle, rounded corners=4pt, fill=uspBlue, draw=forestGreen, line width=1pt,
+        text width=2.9cm, minimum height=2.25cm, align=center, right=0.35cm of kpi1]
+    (kpi2) {
+    {\color{uspGold}\large\bfseries +5,73 p.p.}\\[0.18cm]
+    {\color{white}\scriptsize\textbf{Holdout Cego (77)}}\\[0.08cm]
+    {\color{white!75!uspDark}\tiny H-FCN em GPU ($p = 6{,}03 \times 10^{-5}$), zero vazamento.}
+  };
+
+  \node[rectangle, rounded corners=4pt, fill=uspBlue, draw=uspGold, line width=1pt,
+        text width=2.9cm, minimum height=2.25cm, align=center, right=0.35cm of kpi2]
+    (kpi3) {
+    {\color{white}\large\bfseries Agenda Aberta}\\[0.18cm]
+    {\color{uspGold}\scriptsize\textbf{Próximas Ablações}}\\[0.08cm]
+    {\color{white!75!uspDark}\tiny Holdout ResNet/Inception, controle aleatório e tempo limpo.}
+  };
+
+  \node[anchor=west, text width=10cm, align=left] at ([xshift=1.2cm, yshift=-2.95cm]current page.west) {
+    {\color{uspGold}\small\textbf{Tales Coutinho Moreira}} \quad{\color{white!70!uspDark}\footnotesize\texttt{talesmoreira@usp.br}}\\[0.08cm]
+    {\color{uspCyan!80!white}\footnotesize ICMC / Universidade de São Paulo (USP) \textbullet{} São Carlos, SP}
+  };
+\end{tikzpicture}
+\end{frame}
+
+\end{document}

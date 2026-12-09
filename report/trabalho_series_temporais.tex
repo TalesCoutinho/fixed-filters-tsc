@@ -1,0 +1,135 @@
+% ==========================================================================
+% TRABALHO PRÁTICO DA DISCIPLINA
+% Aprendizado de Máquina para Séries Temporais (SCC / ICMC-USP)
+% Docente Responsável: Prof. Dr. Diego Furtado Silva
+% [SOP] Compilação: pdflatex -> bibtex -> pdflatex (2x)
+% ==========================================================================
+\documentclass[mestrado,portuguese,twoside,openright]{packages/icmc}
+
+% --- Pacotes essenciais ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs, array, tabularx, multirow, colortbl}
+\usepackage{graphicx, xcolor, tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, backgrounds, fit}
+\usepackage{hyperref}
+
+% --- Paleta institucional ---
+\definecolor{uspBlue}{HTML}{003366}
+\definecolor{uspCyan}{HTML}{008B99}
+\definecolor{uspGold}{HTML}{D49B00}
+\definecolor{forestGreen}{HTML}{1B7A43}
+\definecolor{alertRed}{HTML}{B8292F}
+\definecolor{slateGray}{HTML}{4A5568}
+\definecolor{lightBg}{HTML}{F4F7FA}
+
+% --- Metadados do trabalho ---
+\tituloPT{Filtros convolucionais fixos orientados a dados para classificação de séries temporais: descoberta não supervisionada, validação cega e auditoria metodológica}
+\tituloEN{Data-driven fixed convolutional filters for time series classification: unsupervised discovery, blind holdout validation, and methodological audit}
+\autor[Moreira, T. C.]{Tales Coutinho Moreira}
+\genero{M}
+\orientador[Docente Responsável]{Prof. Dr.}{Diego Furtado Silva}
+\curso{CCMC}
+\data{9}{12}{2026}
+\idioma{PT}
+
+% --- Adaptação da classe icmc.cls para trabalho prático da disciplina ---
+\addto\captionsbrazil{%
+    \tipotrabalho{Trabalho Prático da Disciplina}
+    \renewcommand{\orientadorname}{Docente Responsável}
+    \renewcommand{\imprimirpreambulo}{\nohyphens{Trabalho prático apresentado ao Departamento de Ciências de Computação (SCC) do \imprimirinstituicao~como requisito avaliativo da disciplina \textbf{Aprendizado de Máquina para Séries Temporais}, no âmbito da Pós-Graduação \imprimirespecialidade.}}
+}
+\addto\captionsenglish{%
+    \tipotrabalho{Course Practical Report}
+    \renewcommand{\orientadorname}{Instructor}
+    \renewcommand{\imprimirpreambulo}{\nohyphens{Practical report submitted to the Department of Computer Science (SCC) at \imprimirinstituicao~as part of the requirements of the course \textbf{Machine Learning for Time Series}, within the \imprimirespecialidade.}}
+}
+
+\makeatletter
+\renewcommand{\imprimircapa}{%
+  \begin{capa}%
+    \begin{textblock*}{144mm}(61mm,65mm)%
+      \begin{fittext}
+        \centering%
+        \textcolor{blue-capa}{
+          \nohyphens{\imprimirtitulo}
+        }
+      \end{fittext}
+    \end{textblock*}%
+    \begin{textblock*}{130mm}(81mm,123mm)%
+      \noindent
+      \begin{minipage}[t][65mm][t]{125mm}
+        \begin{otherlanguage}{brazil}
+          \begin{SingleSpace}
+            \linespread{1.0}%
+            \begin{flushleft}
+              \nohyphens{%
+                \color{blue-capa}%
+                \maxsizebox{125mm}{5mm}{\@icmcAutorCapa\imprimirautor}%
+
+                \vspace{3mm}%
+
+                \@icmcPrograma Trabalho Prático da Disciplina Aprendizado de Máquina para Séries Temporais (\imprimirsiglaprograma)%
+              }
+            \end{flushleft}
+          \end{SingleSpace}
+        \end{otherlanguage}
+      \end{minipage}
+    \end{textblock*}%
+    \AddToShipoutPictureBG*{\includegraphics[height=\paperheight]{packages/capa}}
+    ~
+  \end{capa}
+}
+\makeatother
+
+% --- Listas pré-textuais enxutas ---
+\incluilistadefiguras
+\incluilistadetabelas
+\incluilistadequadros
+
+% --- Resumo em Português ---
+\textoresumo[brazil]{
+    Redes neurais convolucionais unidimensionais, como \textit{Fully Convolutional Networks} (FCN), ResNet e InceptionTime, alcançam alto desempenho em classificação de séries temporais, mas iniciam o treinamento a partir de pesos aleatórios. Para introduzir viés indutivo morfológico na entrada da rede, estudos anteriores propuseram a injeção de filtros fixos desenhados manualmente na primeira camada convolucional. Este trabalho investiga uma alternativa orientada a dados, na qual 22 arquétipos de filtros unidimensionais de comprimento $L=8$ são descobertos de modo não supervisionado por meio da colheita e do agrupamento dos pesos aprendidos na primeira camada de FCNs treinadas em bases do \textit{UCR Time Series Archive}, sendo então congelados e concatenados a filtros treináveis em arquiteturas híbridas (H-FCN, H-ResNet e H-InceptionTime). O estudo documenta duas fases experimentais conectadas por uma auditoria metodológica. Na Fase~1, o agrupamento via \textit{Dynamic Time Warping} (DTW) irrestrito sobre 13.440 filtros de 105 bases elevou a acurácia média nas 128 bases do UCR nas três arquiteturas (+5,06 pontos percentuais na H-FCN, +3,13 na H-ResNet e +3,83 na H-InceptionTime; Friedman $\chi^2 = 208{,}37$, $p = 4{,}60 \times 10^{-43}$), porém a auditoria expôs distorção de fase nos centróides (silhueta $-0{,}028$, correlação média $0{,}48$) e vazamento de dados pela sobreposição entre descoberta e avaliação. Na Fase~2, substituiu-se o DTW pela distância euclidiana sobre filtros padronizados (elevando a silhueta para $+0{,}120$ e a correlação média para $0{,}77$) e fixou-se uma partição estrita de 51 bases de descoberta (6.528 filtros) e 77 bases inéditas de \textit{holdout}. Na H-FCN, os filtros euclidianos superaram o \textit{baseline} simplificado de 3 filtros manuais ($L=8$) nas 77 bases inéditas tanto em GPU (+5,73 p.p. em acurácia e +7,73 p.p. em Macro F1, $p = 6{,}03 \times 10^{-5}$) quanto em CPU (+7,33 p.p., $p = 2{,}97 \times 10^{-5}$), e alcançaram +6,38 p.p. nas 128 bases em GPU ($p = 3{,}40 \times 10^{-6}$). A validação cega permanece parcial na H-ResNet (41 de 128 bases, com $p = 0{,}3065$ nas 23 bases de \textit{holdout} concluídas) e pendente na H-InceptionTime. Adicionalmente, uma auditoria controlada de tempo na base \texttt{Adiac} (RTX 2050) demonstrou que a redução aparente de 15,5\% no tempo de treino em GPU decorria de viés de aquecimento XLA/cuDNN pela ordem fixa de execução, registrando empate técnico em regime estacionário ($\approx 90$~ms/época) e na inferência ($\approx 79$~ms). O trabalho discute abertamente a expansão de canais da primeira camada, a diferença frente aos 17 filtros multiescala originais da literatura e o plano de ablações futuras.
+}{Classificação de séries temporais, Redes neurais convolucionais, Filtros fixos, Agrupamento de kernels, UCR Archive}
+
+% --- Abstract em Inglês ---
+\textoresumo[english]{
+    One-dimensional convolutional neural networks, such as Fully Convolutional Networks (FCN), ResNet, and InceptionTime, achieve competitive performance in time series classification, yet initiate optimization from random weights. To introduce morphological inductive bias at the network input, prior research proposed injecting handcrafted fixed filters into the first convolutional layer. This study investigates a data-driven alternative in which 22 one-dimensional filter archetypes of length $L=8$ are discovered in an unsupervised manner by harvesting and clustering weights learned in the first layer of FCNs trained on datasets from the UCR Time Series Archive, and subsequently frozen and concatenated with trainable filters in hybrid architectures (H-FCN, H-ResNet, and H-InceptionTime). The report documents two experimental phases linked by a methodological audit. In Phase~1, unconstrained Dynamic Time Warping (DTW) clustering over 13,440 filters from 105 datasets increased mean accuracy across all 128 UCR datasets in the three architectures (+5.06 percentage points in H-FCN, +3.13 in H-ResNet, and +3.83 in H-InceptionTime; Friedman $\chi^2 = 208.37$, $p = 4.60 \times 10^{-43}$), but the audit revealed phase distortion in the centroids (Euclidean silhouette $-0.028$, mean correlation $0.48$) and data leakage due to overlap between discovery and evaluation sets. In Phase~2, DTW was replaced by Euclidean distance over z-normalized filters (increasing silhouette to $+0.120$ and mean Pearson correlation to $0.77$), and a strict deterministic split of 51 discovery datasets (6,528 filters) and 77 unseen holdout datasets was enforced. On H-FCN, the Euclidean filters outperformed the simplified single-scale 3-filter handcrafted baseline ($L=8$) across the 77 unseen datasets on both GPU (+5.73 p.p. in accuracy and +7.73 p.p. in Macro F1, $p = 6.03 \times 10^{-5}$) and CPU (+7.33 p.p., $p = 2.97 \times 10^{-5}$), reaching +6.38 p.p. over all 128 datasets on GPU ($p = 3.40 \times 10^{-6}$). Blind validation remains partial on H-ResNet (41 of 128 datasets, with $p = 0.3065$ on the 23 completed holdout datasets) and pending on H-InceptionTime. Furthermore, a controlled A/B timing benchmark on the \texttt{Adiac} dataset (RTX 2050) demonstrated that an apparent 15.5\% GPU training speedup was an artifact of XLA/cuDNN cold-start compilation caused by fixed execution order, showing practical parity in steady-state training ($\approx 90$~ms/epoch) and inference ($\approx 79$~ms). The report explicitly addresses first-layer channel expansion, differences relative to the 17 multi-scale handcrafted filters in the reference literature, and planned ablation experiments.
+}{Time series classification, Convolutional neural networks, Fixed filters, Kernel clustering, UCR Archive}
+
+% ==========================================================================
+\begin{document}
+% ==========================================================================
+\citeoption{abnt-custom-last-names}
+
+\textual
+
+\chapter{Introdução e Descrição do Problema}
+\label{chapter:introducao}
+\input{tex/cap01-introducao-problema}
+
+\chapter{Trabalhos Relacionados e Fundamentação dos Algoritmos}
+\label{chapter:relacionados}
+\input{tex/cap02-trabalhos-relacionados}
+
+\chapter{Metodologia, Auditoria e Design Experimental}
+\label{chapter:metodologia}
+\input{tex/cap03-metodologia}
+
+\chapter{Resultados, Discussão e Auditoria de Tempo}
+\label{chapter:resultados}
+\input{tex/cap04-resultados-discussao}
+
+\chapter{Síntese, Limitações e Trabalhos Futuros}
+\label{chapter:limitacoes}
+\input{tex/cap05-limitacoes-conclusao}
+
+\bookmarksetup{startatroot}
+\postextual
+
+\bibliography{references}
+
+\end{document}

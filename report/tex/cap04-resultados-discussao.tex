@@ -1,0 +1,151 @@
+Este capítulo apresenta os resultados empíricos das duas fases do projeto, a análise estatística não paramétrica correspondente e a auditoria controlada do tempo de treinamento e inferência.
+
+\section{Fase 1 (DTW-105): Desempenho Multi-Arquitetura e Diagnóstico de Vazamento}
+\label{sec:res-fase1}
+
+Na Fase~1, os 22 filtros descobertos por K-Means com DTW irrestrito a partir de 105 bases foram comparados contra o \textit{baseline} simplificado de 3 filtros ($L=8$) sobre todas as 128 bases do UCR Archive nas arquiteturas H-FCN, H-ResNet e H-InceptionTime. A \autoref{tab:fase1-resultados} sintetiza as médias de Acurácia de Teste, Macro F1-Score, contagens de Vitórias/Empates/Derrotas (W/T/L) e os valores-$p$ do teste pareado de Wilcoxon \cite{wilcoxon1945individual}.
+
+\begin{table}[htb]
+  \centering
+  \caption{Resultados da Fase~1 (filtros DTW de 105 bases) nas 128 bases do UCR Archive em três arquiteturas híbridas.}
+  \label{tab:fase1-resultados}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l c c c c c c c}
+    \toprule
+    \textbf{Arquitetura} & \textbf{Acc. Base.} & \textbf{Acc. Ours} & \textbf{$\Delta$ Acc} & \textbf{F1 Base.} & \textbf{F1 Ours} & \textbf{W / T / L} & \textbf{$p$-valor (Wilcoxon)} \\
+    \midrule
+    H-FCN & 60,63\% & \textbf{65,69\%} & $+5{,}06$ p.p. & 54,46\% & \textbf{59,78\%} & 75 / 13 / 40 & $9{,}24 \times 10^{-5}$ \\
+    H-ResNet & 68,55\% & \textbf{71,68\%} & $+3{,}13$ p.p. & 63,70\% & \textbf{67,43\%} & 65 / 13 / 50 & $3{,}79 \times 10^{-2}$ \\
+    H-InceptionTime & 74,63\% & \textbf{78,46\%} & $+3{,}83$ p.p. & 70,61\% & \textbf{75,16\%} & 69 / 16 / 43 & $1{,}52 \times 10^{-3}$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \fdadospesquisa
+\end{table}
+
+Na avaliação global envolvendo os seis classificadores simultaneamente, o teste de Friedman \cite{friedman1937use} indicou diferença estatística global ($\chi^2 = 208{,}37$, $p = 4{,}60 \times 10^{-43}$), e o pós-teste de Wilcoxon com correção sequencial de Holm \cite{benavoli2016should, holm1979simple} confirmou separação estatística em todos os 15 pares a $\alpha = 0{,}05$. Conforme ilustrado no Diagrama de Diferença Crítica da \autoref{fig:cd-fase1}, em cada família arquitetural o modelo com 22 filtros DTW obteve ranque médio inferior (melhor) do que sua contraparte com 3 filtros.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_cd_diagram_phase1.png}
+  \caption{Diagrama de Diferença Crítica da Fase~1 (Friedman $\chi^2 = 208{,}37$, $p = 4{,}60 \times 10^{-43}$, pós-teste Wilcoxon-Holm a $\alpha = 0{,}05$) sobre as 128 bases do UCR Archive.}
+  \label{fig:cd-fase1}
+  \fautor
+\end{figure}
+
+Entretanto, a estratificação dos gráficos de dispersão 1-vs-1 da \autoref{fig:scatters-fase1} evidencia o problema metodológico descoberto na auditoria: 105 das 128 bases (círculos azuis) haviam participado da colheita de filtros. Quando o teste de Wilcoxon é restringido exclusivamente às 23 bases externas à descoberta (losangos dourados), H-FCN ($p = 0{,}455$) e H-ResNet ($p = 0{,}689$) deixam de atingir significância estatística, restando apenas H-InceptionTime abaixo do limiar ($p = 0{,}015$). Essa constatação motivou diretamente a reformulação controlada da Fase~2.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig_phase1_scatters.png}
+  \caption{Gráficos de dispersão 1-vs-1 da Fase~1 nas 128 bases do UCR Archive, distinguindo as 105 bases usadas na descoberta DTW (azul) das 23 bases externas (dourado).}
+  \label{fig:scatters-fase1}
+  \fautor
+\end{figure}
+
+\section{Fase 2 (Euclidiana, Holdout 51/77): Validação Cega na H-FCN}
+\label{sec:res-fase2-fcn}
+
+Na Fase~2, os 22 arquétipos euclidianos extraídos exclusivamente das 51 bases de descoberta foram avaliados na arquitetura H-FCN sobre as 77 bases inéditas de \textit{holdout} em dois ambientes de execução (CPU e GPU RTX 2050) e, subsequentemente, sobre o conjunto completo de 128 bases em GPU. Os resultados consolidados na \autoref{tab:fase2-fcn} demonstram que a substituição do DTW irrestrito pela distância euclidiana elevou tanto a magnitude dos ganhos quanto a significância estatística, mesmo utilizando menos da metade das bases na etapa de descoberta.
+
+\begin{table}[htb]
+  \centering
+  \caption{Resultados da Fase~2 (filtros euclidianos de 51 bases) na arquitetura H-FCN em validação cega (\textit{holdout} de 77 bases) e no UCR completo, comparados à referência da Fase~1.}
+  \label{tab:fase2-fcn}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l c c c c c c c}
+    \toprule
+    \textbf{Experimento H-FCN} & \textbf{$N$} & \textbf{Acc. Base.} & \textbf{Acc. Ours} & \textbf{$\Delta$ Acc} & \textbf{$\Delta$ F1} & \textbf{W / T / L} & \textbf{$p$-valor} \\
+    \midrule
+    Holdout Cego (CPU) & 77 & 60,62\% & \textbf{67,94\%} & $+7{,}33$ p.p. & $+9{,}38$ p.p. & 53 / 7 / 17 & $2{,}97 \times 10^{-5}$ \\
+    \textbf{Holdout Cego (GPU)} & \textbf{77} & \textbf{60,15\%} & \textbf{65,88\%} & \textbf{$+5{,}73$ p.p.} & \textbf{$+7{,}73$ p.p.} & \textbf{52 / 7 / 18} & \textbf{$6{,}03 \times 10^{-5}$} \\
+    UCR Completo (GPU) & 128 & 59,79\% & \textbf{66,17\%} & $+6{,}38$ p.p. & $+8{,}11$ p.p. & 81 / 12 / 35 & $3{,}40 \times 10^{-6}$ \\
+    \midrule
+    \textit{Ref. Fase~1 (DTW-105, GPU)} & \textit{128} & \textit{60,63\%} & \textit{65,69\%} & \textit{$+5{,}06$ p.p.} & \textit{$+5{,}32$ p.p.} & \textit{75 / 13 / 40} & \textit{$9{,}24 \times 10^{-5}$} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \fdadospesquisa
+\end{table}
+
+No conjunto cego de 77 bases em GPU, os 22 filtros euclidianos obtiveram ganho médio de $+5{,}73$ pontos percentuais em acurácia e $+7{,}73$ pontos percentuais em Macro F1, vencendo em 52 bases, empatando em 7 e perdendo em 18 ($p = 6{,}03 \times 10^{-5}$). O ganho paralelo em Macro F1 confirma que a melhora não decorre de viés para classes majoritárias em bases desbalanceadas. Nas 128 bases completas em GPU, a vantagem alcançou $+6{,}38$ pontos percentuais ($81/12/35$, $p = 3{,}40 \times 10^{-6}$), superando os $+5{,}06$ pontos percentuais da Fase~1 que haviam utilizado 105 bases com DTW.
+
+A \autoref{fig:holdout-scatter} detalha a dispersão das 77 bases inéditas em acurácia e Macro F1, enquanto a \autoref{fig:holdout-extremes} destaca os três maiores ganhos e as três maiores quedas na execução em GPU. Observam-se ganhos expressivos em bases com morfologias suaves e bem definidas como \texttt{SmoothSubspace} ($+53{,}3$ p.p.), \texttt{Mallat} ($+49{,}8$ p.p.) e \texttt{InsectEPGSmallTrain} ($+47{,}0$ p.p.), contrastando com quedas em séries gestuais ruidosas e séries curtas específicas como \texttt{PickupGestureWiimoteZ} ($-52{,}0$ p.p.), \texttt{MiddlePhalanxOutlineAgeGroup} ($-31{,}8$ p.p.) e \texttt{LargeKitchenAppliances} ($-29{,}9$ p.p.). A comparação entre a execução em CPU (média de $67{,}94\%$) e em GPU ($65{,}88\%$) sobre as mesmas 77 bases expõe adicionalmente a variância estocástica de execuções com semente única: na execução em CPU, a própria base \texttt{SmoothSubspace} havia registrado queda de $-20{,}7$ p.p., evidenciando que a inicialização aleatória dos 64 filtros treináveis e o não determinismo de núcleos paralelos em GPU/CPU introduzem oscilação relevante em bases pequenas.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_phase2_holdout_scatter.png}
+  \caption{Dispersão 1-vs-1 nas 77 bases inéditas de \textit{holdout} para a H-FCN em GPU (Acurácia de Teste e Macro F1-Score).}
+  \label{fig:holdout-scatter}
+  \fautor
+\end{figure}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_phase2_extremes.png}
+  \caption{Casos extremos observados no \textit{holdout} estrito da H-FCN em GPU ($N=77$): três maiores ganhos e três maiores quedas de acurácia.}
+  \label{fig:holdout-extremes}
+  \fautor
+\end{figure}
+
+\section{Status da Fase 2 em Arquiteturas Profundas (H-ResNet e H-InceptionTime)}
+\label{sec:res-fase2-profundas}
+
+Por transparência científica, registra-se que a reexecução da Fase~2 com filtros euclidianos ainda não foi concluída nas arquiteturas mais profundas. Na H-ResNet em GPU, 41 das 128 bases foram completadas antes de uma interrupção de infraestrutura no servidor local. A \autoref{tab:fase2-resnet} apresenta os resultados parciais desagregados entre bases pertencentes à descoberta e bases de \textit{holdout}.
+
+\begin{table}[htb]
+  \centering
+  \caption{Resultados parciais da Fase~2 na H-ResNet em GPU (41 de 128 bases concluídas), desagregados por partição.}
+  \label{tab:fase2-resnet}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l c c c c c c}
+    \toprule
+    \textbf{Recorte H-ResNet (Fase~2, GPU)} & \textbf{$N$} & \textbf{Acc. Base.} & \textbf{Acc. Ours} & \textbf{$\Delta$ Acc} & \textbf{W / T / L} & \textbf{$p$-valor (Wilcoxon)} \\
+    \midrule
+    Agregado parcial & 41 & 64,85\% & \textbf{70,27\%} & $+5{,}43$ p.p. & 28 / 2 / 11 & $0{,}0060$ \\
+    Subconjunto de descoberta (\textit{in-sample}) & 18 & 63,56\% & \textbf{72,72\%} & $+9{,}16$ p.p. & 14 / 1 / 3 & $0{,}0010$ \\
+    \textbf{Subconjunto de \textit{holdout} inédito} & \textbf{23} & \textbf{65,86\%} & \textbf{68,36\%} & \textbf{$+2{,}51$ p.p.} & \textbf{14 / 1 / 8} & \textbf{$0{,}3065$ (NS)} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \fdadospesquisa
+\end{table}
+
+Enquanto o agregado parcial de 41 bases exibe vantagem significativa ($+5{,}43$ p.p., $p = 0{,}0060$), o recorte isolado das 23 bases inéditas já concluídas registra $+2{,}51$ p.p. sem significância estatística ($p = 0{,}3065$), sendo o ganho agregado impulsionado sobretudo pelas 18 bases de descoberta ($+9{,}16$ p.p., $p = 0{,}0010$). Na H-InceptionTime, apenas os dados da Fase~1 (DTW-105) foram concluídos até o momento. Portanto, a comprovação de generalização sem vazamento de dados está fechada na H-FCN e permanece em aberto nas redes mais profundas.
+
+\section{Auditoria do Tempo de Treinamento e Inferência}
+\label{sec:res-tempo}
+
+Durante a análise inicial dos logs em GPU, observou-se que o modelo com 22 filtros concluía o treinamento em menos tempo de relógio (\textit{wall-clock}) do que o modelo de 3 filtros (na H-FCN sobre 128 bases, $40{,}74$~s contra $48{,}20$~s em média, redução aparente de $15{,}5\%$). Em uma versão preliminar deste trabalho, levantou-se a hipótese de um suposto \aspas{paradoxo de aceleração}, atribuindo a redução de tempo a uma convergência mais rápida da descida de gradiente.
+
+A auditoria detalhada dos logs, ilustrada na \autoref{fig:timing-audit}, refutou essa hipótese por três evidências convergentes. Primeira: na execução em CPU sobre as mesmas 77 bases de \textit{holdout}, o modelo com 22 filtros foi $25{,}5\%$ \textbf{mais lento} ($101{,}62$~s contra $80{,}94$~s), comportamento coerente com o aumento de 19 canais na entrada do Bloco~2. Segunda: o número médio de épocas até a parada antecipada \textbf{não diminuiu}; ao contrário, foi ligeiramente maior no modelo com 22 filtros tanto em CPU ($148{,}8$ contra $142{,}8$ épocas) quanto em GPU no \textit{holdout} ($148{,}2$ contra $136{,}3$) e nas 128 bases ($144{,}9$ contra $135{,}5$). Terceira: o tempo mediano por época na GPU foi menor no segundo modelo ($0{,}171$~s contra $0{,}204$~s) porque o laço experimental sempre treinava \texttt{model\_fawaz} primeiro para cada base sem invocar \texttt{tf.keras.backend.clear\_session()}, fazendo o primeiro modelo arcar com o custo de compilação XLA e autoajuste do cuDNN para cada novo comprimento de série $T$ e deixando a alocação de 4~GB de VRAM sujeita a fragmentação.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig_timing_audit.png}
+  \caption{Auditoria do tempo de treinamento na H-FCN: (a) tempo médio de relógio em CPU e GPU, (b) número médio de épocas até parada antecipada e (c) custo por época em GPU evidenciando o viés de ordem de execução.}
+  \label{fig:timing-audit}
+  \fautor
+\end{figure}
+
+Para validar empiricamente esse diagnóstico e medir também a latência de inferência, realizou-se um teste A/B controlado na base \texttt{Adiac} ($N_{\text{test}} = 391$ séries) na mesma RTX 2050, cronometrando separadamente a primeira época fria, a média de 20 épocas estacionárias e a média de 10 passagens aquecidas de inferência, repetindo o procedimento em ordem invertida após limpeza explícita de sessão. Os resultados da \autoref{tab:ab-tempo-adiac} confirmam integralmente o diagnóstico: na primeira execução a frio, a época~1 absorveu $90{,}77$~s no primeiro modelo contra $45{,}97$~s no segundo; uma vez aquecido o cache CUDA/XLA, a época~1 de ambos caiu para $\approx 4{,}52$~s. Em regime estacionário na GPU, tanto o tempo de treino por época ($\approx 89$ a $92$~ms) quanto o tempo de inferência ($\approx 78$ a $81$~ms para 391 séries) ficam em empate técnico, demonstrando que o paralelismo da GPU absorve os 19 canais adicionais sem aceleração real de convergência, mas também sem penalidade prática de inferência.
+
+\begin{table}[htb]
+  \centering
+  \caption{Teste A/B controlado de tempo de treinamento e inferência na base \texttt{Adiac} ($N_{\text{test}}=391$, NVIDIA RTX 2050).}
+  \label{tab:ab-tempo-adiac}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l l c c c}
+    \toprule
+    \textbf{Execução Controlada} & \textbf{Modelo (Canais 1ª Camada)} & \textbf{Época 1 (fria)} & \textbf{Treino Estac./época} & \textbf{Inferência ($N=391$)} \\
+    \midrule
+    Teste 1 (sem \texttt{clear\_session}) & 1º Baseline ($3 + 64 = 67$) & 90,767 s & 91,51 ms & 81,40 ms \\
+    Teste 1 (sem \texttt{clear\_session}) & 2º Proposta ($22 + 64 = 86$) & 45,973 s & 88,63 ms & 79,12 ms \\
+    \midrule
+    Teste 2 (invertido, cache quente) & 1º Proposta ($22 + 64 = 86$) & 4,528 s & 89,87 ms & 78,44 ms \\
+    Teste 2 (invertido, cache quente) & 2º Baseline ($3 + 64 = 67$) & 4,517 s & 92,37 ms & 79,89 ms \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \fdadospesquisa
+\end{table}

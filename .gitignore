@@ -1,0 +1,44 @@
+# Python / Virtual Environments
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Large Datasets and Raw Model Weights (download/retrain locally)
+sets/
+data/
+models/*.h5
+models/*.keras
+
+# LaTeX Auxiliary Files
+*.aux
+*.bbl
+*.blg
+*.brf
+*.fdb_latexmk
+*.fls
+*.glo
+*.idx
+*.ilg
+*.ind
+*.ist
+*.lof
+*.log
+*.loq
+*.los
+*.lot
+*.mw
+*.nav
+*.nlo
+*.nls
+*.out
+*.snm
+*.synctex.gz
+*.toc
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

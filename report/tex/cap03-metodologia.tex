@@ -1,0 +1,159 @@
+A metodologia deste trabalho parte da hipótese de que redes convolucionais 1D treinadas em bases diversas convergem naturalmente para filtros de primeira camada que capturam estruturas morfológicas recorrentes. A extração, a clusterização e a injeção desses filtros passaram por duas fases distintas, separadas por uma auditoria conduzida após a revisão técnica dos resultados iniciais.
+
+\section{Formulação da Convolução 1D e Colheita de Pesos}
+\label{sec:met-extracao}
+
+Seja uma série temporal univariada $X \in \mathbb{R}^{T \times 1}$ de comprimento $T$. Uma camada convolucional 1D sem termo de viés (\textit{use\_bias=False}) com $F$ kernels $W \in \mathbb{R}^{L \times 1 \times F}$ de comprimento $L$ gera um mapa de ativação $Y \in \mathbb{R}^{T \times F}$ por meio da correlação cruzada discreta ao longo do tempo, expressa na \autoref{eq:conv1d}:
+\begin{equation}
+  \label{eq:conv1d}
+  Y(t, j) = \sigma\!\left(\sum_{k=0}^{L-1} W(k, 1, j) \cdot X\!\left(t + k - \left\lfloor \frac{L}{2} \right\rfloor, 1\right)\right),
+\end{equation}
+em que $\sigma(\cdot)$ denota a composição de normalização em lote e ativação ReLU, e o preenchimento nas extremidades segue a convenção \texttt{padding='same'}.
+
+Para compor o repositório empírico de kernels, treinaram-se redes FCN padrão \cite{wang2017time} compostas por três blocos convolucionais (128, 256 e 128 filtros com $L \in \{8, 5, 3\}$) sobre um subconjunto de bases de descoberta do UCR Archive. Após o treinamento, colheram-se exclusivamente os 128 vetores de peso de comprimento $L=8$ da primeira camada convolucional (\texttt{conv1}), por ser a única camada que atua diretamente sobre o sinal temporal bruto. Modelos cuja otimização sofreu instabilidade numérica gerando valores \texttt{NaN} foram descartados antes da análise. Em seguida, cada filtro individual $w \in \mathbb{R}^8$ foi padronizado via \textit{z-score} (média nula e desvio padrão unitário) para que o agrupamento dependesse exclusivamente da forma geométrica e não de fatores arbitrários de escala.
+
+\section{Evolução Metodológica: da Fase 1 (DTW) à Fase 2 (Euclidiana e Holdout 51/77)}
+\label{sec:met-fases}
+
+Na \textbf{Fase~1} da investigação, o agrupamento dos filtros foi realizado sobre 108 modelos FCN treinados inicialmente; três bases da família \texttt{DodgerLoop} apresentaram \texttt{NaN} nos pesos e foram removidas, resultando em \textbf{105 bases válidas} e \textbf{13.440 filtros} de comprimento $L=8$. Sob a hipótese inicial de que filtros aprendidos poderiam representar o mesmo padrão deslocado em uma ou duas amostras, aplicou-se K-Means temporal com métrica DTW irrestrita e $K=22$, inspirando-se na cardinalidade do Catch22 \cite{lubba2019catch22}.
+
+Uma auditoria metodológica realizada após a revisão dos resultados da Fase~1 identificou três fragilidades que motivaram a reformulação completa da \textbf{Fase~2}:
+\begin{enumerate}
+  \item \textbf{Distorção de fase pelo DTW irrestrito:} em vetores de apenas $L=8$ pontos, a deformação elástica sem restrição agrupa padrões com frequências e fases incompatíveis, produzindo centróides borrados. Como a operação de convolução 1D já confere invariância à translação ao deslizar o kernel sobre toda a série, a deformação elástica interna no agrupamento de filtros é desnecessária e prejudicial.
+  \item \textbf{Vazamento de dados (\textit{data leakage}):} o uso de 105 das 128 bases do UCR Archive na descoberta dos filtros deixou apenas 23 bases realmente externas no benchmark da Fase~1, comprometendo a validade da inferência sobre generalização fora da amostra.
+  \item \textbf{Escolha de $K=22$ sem inspeção estrutural:} a cardinalidade apoiava-se apenas na analogia conceitual com o Catch22, sem análise hierárquica da estrutura dos kernels.
+\end{enumerate}
+
+Para testar quantitativamente a primeira fragilidade, compararam-se três métricas de agrupamento ($K=22$) sobre os filtros padronizados: DTW irrestrito, DTW com janela de Sakoe-Chiba de raio $r=2$ \cite{sakoe1978dynamic} e distância euclidiana direta. Para dois vetores padronizados $u, v \in \mathbb{R}^L$ com média nula e variância unitária, vigora a identidade algébrica apresentada na \autoref{eq:euc-pearson}:
+\begin{equation}
+  \label{eq:euc-pearson}
+  \|u - v\|_2^2 = 2L\bigl(1 - \rho(u, v)\bigr),
+\end{equation}
+em que $\rho(u, v)$ é a correlação de Pearson entre $u$ e $v$. Minimizar a distância euclidiana quadrática no K-Means equivale, portanto, a maximizar diretamente o alinhamento de fase ponto a ponto exigido pelo produto interno da convolução 1D. A \autoref{tab:metricas-cluster} e a \autoref{fig:dtw-vs-euc} mostram a superioridade quantitativa e visual da distância euclidiana: a silhueta \cite{rousseeuw1987silhouettes} passou de negativa ($-0{,}0278$) no DTW irrestrito para positiva ($+0{,}1203$), a distância média intra-cluster caiu de $2{,}63$ para $1{,}77$ e a correlação média entre cada filtro e seu centróide saltou de $0{,}48$ para $0{,}77$.
+
+\begin{table}[htb]
+  \centering
+  \caption{Comparação quantitativa da coerência geométrica dos agrupamentos ($K=22$) conforme a métrica de distância.}
+  \label{tab:metricas-cluster}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l c c c c}
+    \toprule
+    \textbf{Métrica de Agrupamento ($K=22$)} & \textbf{Amostra ($n$)} & \textbf{Silhueta Euclidiana} & \textbf{Dist. Média} & \textbf{Corr. Pearson Média} \\
+    \midrule
+    DTW Irrestrito (Fase~1) & 3.000 & $-0{,}0278$ & 2,63 & 0,48 \\
+    DTW Sakoe-Chiba ($r=2$) & 2.500 & $-0{,}0029$ & 2,45 & 0,52 \\
+    \textbf{Distância Euclidiana (Fase~2)} & \textbf{6.528} & \textbf{$+0{,}1203$} & \textbf{1,77} & \textbf{0,77} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \fdadospesquisa
+\end{table}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_dtw_vs_euc_comparison.png}
+  \caption{Comparação visual de clusters representativos gerados por DTW irrestrito, DTW com janela de Sakoe-Chiba ($r=2$) e distância euclidiana sobre filtros padronizados de comprimento $L=8$.}
+  \label{fig:dtw-vs-euc}
+  \fautor
+\end{figure}
+
+Para eliminar o vazamento de dados na Fase~2, fixou-se em arquivo determinístico (\texttt{results/dataset\_split.json}, semente 42) uma partição estrita das 128 bases do UCR Archive em \textbf{51 bases de descoberta} ($39{,}8\%$, totalizando \textbf{6.528 filtros} válidos livres de \texttt{NaN}) e \textbf{77 bases inéditas de \textit{holdout}} ($60{,}2\%$), mantidas completamente isoladas da extração e da clusterização. A \autoref{fig:clusters-euc51} exibe os 22 arquétipos euclidianos resultantes, evidenciando famílias morfológicas nítidas de osciladores de alta frequência em fases complementares, rampas e degraus ascendentes e descendentes, além de picos e vales.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig_clusters_euc51.png}
+  \caption{Os 22 arquétipos morfológicos obtidos por K-Means euclidiano sobre 6.528 filtros da primeira camada extraídos exclusivamente das 51 bases de descoberta.}
+  \label{fig:clusters-euc51}
+  \fautor
+\end{figure}
+
+Com o propósito de ilustrar o comportamento físico desses filtros congelados antes de qualquer ajuste de pesos, a \autoref{fig:ativacoes-coffee} apresenta a resposta de correlação cruzada (modo válido, sem artefatos de preenchimento nas extremidades) seguida de ativação ReLU para três arquétipos complementares aplicados a uma série inédita do conjunto \textit{holdout} (\texttt{Coffee}, $T=286$). Nota-se que o arquétipo \textbf{C5} ativa seletivamente sobre os quatro picos agudos no terço final do espectro, \textbf{C13} destaca exclusivamente os trechos de subida e \textbf{C20} isola as quedas acentuadas, entregando mapas interpretáveis desde a primeira época de treinamento.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig_filter_activations.png}
+  \caption{Ativação real (convolução 1D válida seguida de ReLU) de três arquétipos euclidianos (C5, C13 e C20) sobre uma série temporal inédita do conjunto \textit{holdout} (\texttt{Coffee}, $T=286$).}
+  \label{fig:ativacoes-coffee}
+  \fautor
+\end{figure}
+
+Adicionalmente, para investigar a terceira fragilidade levantada na auditoria, aplicou-se agrupamento hierárquico aglomerativo com ligação de Ward \cite{ward1963hierarchical} sobre uma amostra determinística de 2.500 filtros padronizados das 51 bases de descoberta (semente 42). Conforme exibido na \autoref{fig:dendrograma-ward}, três grandes ramos morfológicos emergem na parte superior da árvore (tendências e degraus, curvaturas e picos, e osciladores com modos mistos), e um corte na distância de ligação Ward igual a $17{,}28$ ($\approx 17{,}3$) produz 22 agrupamentos equilibrados, embora a análise complementar da silhueta hierárquica indique que valores menores de $K$ (próximos de 9 a 11) também merecem avaliação em ablações futuras.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig_dendrogram_ward.png}
+  \caption{Dendrograma hierárquico de ligação de Ward sobre 2.500 filtros padronizados das 51 bases de descoberta, destacando os três ramos principais e o corte correspondente a $K=22$ ($d \approx 17{,}3$).}
+  \label{fig:dendrograma-ward}
+  \fautor
+\end{figure}
+
+\section{Arquiteturas Híbridas Implementadas e Protocolo Experimental}
+\label{sec:met-arquiteturas}
+
+Inspirando-se na estratégia de hibridização de \citeonline{ismailfawaz2022deep}, construiu-se uma primeira camada convolucional paralela formada por um ramo de pesos congelados (\texttt{trainable=False}), com $M$ filtros fixos de comprimento $L=8$, e um ramo treinável inicializado aleatoriamente contendo $N_t$ filtros de mesmo comprimento $L=8$, ambos sem termo de viés. As saídas dos dois ramos são concatenadas ao longo do eixo de canais, conforme a \autoref{eq:hybrid-concat} e o esquema da \autoref{fig:arquitetura-hibrida}, seguindo então para normalização em lote, ReLU e os blocos profundos de cada rede:
+\begin{equation}
+  \label{eq:hybrid-concat}
+  Y_{\text{hybrid}} = \operatorname{Concat}\!\left(Y_{\text{fixed}},\, Y_{\text{trainable}}\right) \in \mathbb{R}^{T \times (M + N_t)}.
+\end{equation}
+
+\begin{figure}[htb]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.8cm and 1.1cm,
+    blk/.style={rectangle, rounded corners=3pt, draw=uspBlue, fill=lightBg,
+                text width=3.2cm, align=center, font=\footnotesize, minimum height=1.0cm},
+    frz/.style={rectangle, rounded corners=3pt, draw=alertRed, fill=alertRed!10,
+                text width=4.5cm, align=center, font=\footnotesize, minimum height=1.1cm},
+    trn/.style={rectangle, rounded corners=3pt, draw=uspCyan, fill=uspCyan!12,
+                text width=4.5cm, align=center, font=\footnotesize, minimum height=1.1cm},
+    arr/.style={-{Stealth[length=5.5pt]}, thick, color=slateGray}
+  ]
+    \node[blk] (in) {\textbf{Série de Entrada}\\$X \in \mathbb{R}^{T \times 1}$};
+    \node[frz, above right=0.35cm and 1.25cm of in] (fixed) {\textbf{$M$ Filtros Fixos ($L=8$)}\\Congelados (\texttt{trainable=False})\\$M=3$ (baseline) vs. $M=22$};
+    \node[trn, below right=0.35cm and 1.25cm of in] (train) {\textbf{$N_t$ Filtros Treináveis ($L=8$)}\\Inicialização Aleatória\\$N_t = 64$ (FCN/ResNet) ou $32$};
+    \node[blk, right=1.25cm of fixed, yshift=-0.95cm, text width=2.8cm] (cat) {\textbf{Concatenação}\\$M + N_t$ canais};
+    \node[blk, right=0.85cm of cat, fill=uspBlue, text=white, text width=2.8cm] (out) {\textbf{BN + ReLU}\\Blocos Profundos};
+
+    \draw[arr] (in.east) -- ++(0.55,0) |- (fixed.west);
+    \draw[arr] (in.east) -- ++(0.55,0) |- (train.west);
+    \draw[arr] (fixed.east) -| (cat.north);
+    \draw[arr] (train.east) -| (cat.south);
+    \draw[arr] (cat.east) -- (out.west);
+  \end{tikzpicture}%
+  }
+  \caption{Arquitetura real da primeira camada convolucional híbrida implementada nos scripts de benchmark.}
+  \label{fig:arquitetura-hibrida}
+  \fautor
+\end{figure}
+
+Dois esclarecimentos de transparência são indispensáveis quanto à implementação efetivamente executada nos experimentos (corrigindo imprecisões presentes em um rascunho inicial deste projeto). Primeiro, o ramo treinável foi mantido com tamanho fixo ($N_t = 64$ na H-FCN e na H-ResNet; $N_t = 32$ na camada híbrida de entrada da H-InceptionTime), de modo que a substituição de $M=3$ por $M=22$ expandiu a largura da primeira camada de 67 para 86 canais na H-FCN e H-ResNet, e de 35 para 54 canais na H-InceptionTime, em vez de subtrair $N - M$ filtros treináveis. A \autoref{tab:arquiteturas-detalhe} resume a configuração exata de canais e o impacto correspondente no número total de parâmetros. Segundo, o \textit{baseline} manual utilizado nos scripts (\autoref{fig:fawaz-filters}) consiste em uma versão simplificada de escala única ($L=8$) contendo 3 filtros (pico $[0, 0, 1, 2, 1, 0, 0, 0]$, degrau $[-1, -1, -1, 0, 1, 1, 1, 1]$ e rampa $[-1, -0{,}5, 0, 0{,}5, 1, 1{,}5, 2, 2{,}5]$), e não nos 17 filtros multiescala ($k \in [2, 96]$) nem no comitê de 5 modelos do repositório oficial de \citeonline{ismailfawaz2022deep}. Além disso, a H-ResNet constitui uma extensão proposta neste trabalho, visto que o artigo original avaliou apenas H-FCN e H-InceptionTime.
+
+\begin{table}[htb]
+  \centering
+  \caption{Especificação exata de filtros na primeira camada e variação de parâmetros totais nas arquiteturas avaliadas.}
+  \label{tab:arquiteturas-detalhe}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l c c c c}
+    \toprule
+    \textbf{Arquitetura} & \textbf{Baseline (1ª camada)} & \textbf{Proposta (1ª camada)} & \textbf{Blocos Subsequentes} & \textbf{$\Delta$ Parâmetros} \\
+    \midrule
+    H-FCN & $3 + 64 = 67$ ($L=8$) & $22 + 64 = 86$ ($L=8$) & Conv 128 ($k=5$), Conv 64 ($k=3$), GAP & $+17{,}8\%$ \\
+    H-ResNet & $3 + 64 = 67$ ($L=8$) & $22 + 64 = 86$ ($L=8$) & 3 blocos residuais (64 / 128 / 128), GAP & $+1{,}2\%$ \\
+    H-InceptionTime* & $3 + 32 = 35$ ($L=8$) & $22 + 32 = 54$ ($L=8$) & 6 módulos Inception ($k \in \{10, 20, 40\}$), GAP & $+0{,}8\%$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \fdadospesquisa
+  \par\vspace{2pt}{\footnotesize *Implementada como modelo individual com camada híbrida de entrada antes dos 6 blocos Inception, sem comitê de 5 redes.}
+\end{table}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig_fawaz_filters.png}
+  \caption{Os três filtros manuais de escala única ($L=8$, padronizados para visualização) utilizados como \textit{baseline} simplificado nos experimentos.}
+  \label{fig:fawaz-filters}
+  \fautor
+\end{figure}
+
+Todas as arquiteturas foram implementadas em TensorFlow/Keras e avaliadas sobre o UCR Archive 2018 \cite{dau2019ucr}, respeitando integralmente as partições oficiais de treino e teste. Na carga offline dos arquivos \texttt{.tsv}, valores ausentes (\texttt{NaN}) são substituídos por $0{,}0$ e sequências de comprimento variável são igualadas com preenchimento por zeros. Os modelos foram otimizados com Adam \cite{kingma2015adam} em parâmetros padrão, \textit{batch size} igual a 16 (restrito pela memória da GPU NVIDIA GeForce RTX 2050 de 4~GB de VRAM, com pré-carregamento das bibliotecas CUDA/cuDNN via \texttt{src/gpu\_setup.py}), limite máximo de 200 épocas nos benchmarks comparativos e critério de parada antecipada (\textit{EarlyStopping}) monitorando a perda de treinamento (\texttt{monitor='loss'}), restaurando os pesos de menor perda. Adotou-se monitoramento sobre a perda de treino porque diversas bases do UCR possuem conjuntos de treino muito pequenos sem partição oficial de validação, seguindo a prática descrita por \citeonline{wang2017time} e \citeonline{ismailfawaz2022deep}. Cada base foi avaliada em execução única pelas métricas de Acurácia de Teste, Macro F1-Score (para controlar o efeito de desbalanceamento entre classes), número de épocas até parada e tempo total em segundos.
